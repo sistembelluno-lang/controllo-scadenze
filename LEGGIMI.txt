@@ -1,46 +1,152 @@
-CONTROLLO_SISTEM - Gestione scadenze ufficio  (versione 1.1 - multi PC)
+=====================================================================
+ CONTROLLO_SISTEM - Gestione scadenze  (versione 1.1, uso in rete)
+ GUIDA ALLA CREAZIONE DELLA CARTELLA CONDIVISA
 =====================================================================
 
-INSTALLAZIONE SUL SERVER (una volta sola)
-1. Copia la cartella "ControlloScadenze" in una cartella condivisa del server,
-   ad esempio  \\SERVER\Scadenze\ControlloScadenze
-2. Dai a tutti gli utenti che devono usarlo il permesso di LETTURA e SCRITTURA
-   sulla cartella (serve per salvare i dati nella sottocartella "dati").
+COME E' FATTA
+  SERVER:  C:\ControlloScadenze\            <- programma (condiviso in rete)
+           C:\ControlloScadenze\dati\       <- dati comuni + backup giornalieri
+  PC:      collegamento sul desktop  ->  \\NOMESERVER\ControlloScadenze\ControlloScadenze.exe
 
-INSTALLAZIONE SU OGNI PC
-1. Da ogni PC apri la cartella condivisa sul server.
-2. Fai doppio clic su "Installa su questo PC.bat":
-   crea sul desktop il collegamento "Controllo Scadenze".
-3. Apri il programma dal collegamento. Tutti i PC usano lo stesso programma
-   e gli stessi dati (cartella "dati" sul server).
-   - Se Windows mostra "Windows ha protetto il PC": "Ulteriori informazioni" > "Esegui comunque".
-   - Se compare "Avviso di sicurezza - Apri file" ad ogni avvio: in Opzioni Internet >
-     Sicurezza > Intranet locale > Siti > Avanzate aggiungi  file://SERVER  (nome del server).
+  Tutti i PC avviano lo stesso programma dal server e lavorano sugli stessi dati.
+  Il "server" puo' essere un Windows Server oppure un normale PC Windows 10/11
+  sempre acceso in ufficio.
 
-COME FUNZIONA IN RETE
-- Piu' persone possono lavorare contemporaneamente: ogni modifica viene salvata subito
-  nel file comune e gli altri PC la vedono entro pochi secondi.
-- In alto a destra: "Collegati" mostra chi sta usando il programma in quel momento.
+
+---------------------------------------------------------------------
+ NON SEI AMMINISTRATORE?  ("non disponi delle autorizzazioni necessarie")
+---------------------------------------------------------------------
+Creare una NUOVA condivisione di rete richiede un utente amministratore del server.
+Il programma invece NON richiede permessi di amministratore: non si installa,
+gli basta una cartella di rete in cui si possa scrivere.
+
+SOLUZIONE SENZA AMMINISTRATORE:
+  1. Usa una cartella di rete che gia' usate in ufficio e in cui potete
+     salvare file (es. l'unita' Z:\ o \\SERVER\Condivisa).
+  2. Copiaci dentro la cartella "ControlloScadenze" dello zip.
+  3. Verifica di poter scrivere: entra in ControlloScadenze\dati e crea un
+     file di testo di prova (tasto destro > Nuovo > Documento di testo), poi eliminalo.
+     Se non riesci, quella cartella e' in sola lettura: scegline un'altra
+     o chiedi all'amministratore il permesso "Modifica".
+  4. Da ogni PC: doppio clic su "Installa su questo PC.bat" (PARTE B).
+  NON serve eseguire "SERVER - Condividi questa cartella.bat".
+
+---------------------------------------------------------------------
+ PARTE A - SUL SERVER  (una volta sola, con un utente AMMINISTRATORE)
+---------------------------------------------------------------------
+
+A1. Copia lo zip sul server e fai: tasto destro > "Estrai tutto..."
+    Come destinazione scrivi:   C:\
+    Otterrai la cartella  C:\ControlloScadenze  con dentro:
+       ControlloScadenze.exe
+       Installa su questo PC.bat
+       SERVER - Condividi questa cartella.bat
+       setup_server.ps1
+       LEGGIMI.txt
+       dati\
+    (Puoi usare un altro disco/percorso, es. D:\Condivisi\ControlloScadenze,
+     ma NON il Desktop o la cartella Download di un utente.)
+
+A2. Dentro C:\ControlloScadenze fai doppio clic su
+       "SERVER - Condividi questa cartella.bat"
+    - Rispondi SI alla richiesta "Consentire all'app di apportare modifiche?"
+    - Lo script, in automatico:
+        1. crea la cartella "dati"
+        2. da' a "Utenti autenticati" il permesso di LETTURA e SCRITTURA
+        3. crea la condivisione di rete "ControlloScadenze"
+        4. abilita nel firewall "Condivisione file e stampanti"
+    - Alla fine mostra il PERCORSO DI RETE, ad esempio:
+           \\SERVER01\ControlloScadenze
+      Scrivilo: serve su ogni PC (e' gia' copiato negli appunti).
+
+    Se lo script da' errore, fai la PARTE A-MANUALE qui sotto.
+
+A3. Verifica che la rete del server sia impostata come "Privata"
+    (Impostazioni > Rete e Internet > Ethernet > Tipo di profilo di rete: Privata).
+    Su un Windows Server in dominio va gia' bene cosi'.
+
+
+---------------------------------------------------------------------
+ PARTE A-MANUALE  (solo se lo script non funziona)
+---------------------------------------------------------------------
+
+M1. Tasto destro su C:\ControlloScadenze > Proprieta' > scheda "Condivisione"
+    > pulsante "Condivisione avanzata..."
+      - spunta "Condividi la cartella"
+      - Nome condivisione:  ControlloScadenze
+      - pulsante "Autorizzazioni"
+          > "Aggiungi..." > scrivi  Utenti autenticati  > "Controlla nomi" > OK
+          > seleziona "Utenti autenticati" e spunta in colonna CONSENTI:
+               [x] Modifica   [x] Lettura
+          > OK > OK
+
+M2. Sempre in Proprieta', scheda "Sicurezza" > pulsante "Modifica..."
+      > "Aggiungi..." > scrivi  Utenti autenticati  > "Controlla nomi" > OK
+      > seleziona "Utenti autenticati" e spunta in colonna CONSENTI:  [x] Modifica
+      > OK > OK
+
+M3. Pannello di controllo > Centro connessioni di rete e condivisione
+    > "Modifica impostazioni di condivisione avanzate" > profilo "Privato":
+      [x] Attiva individuazione rete
+      [x] Attiva condivisione file e stampanti
+
+M4. Nome del server: Impostazioni > Sistema > Informazioni su > "Nome dispositivo".
+    Il percorso di rete sara':   \\NOMEDISPOSITIVO\ControlloScadenze
+
+
+---------------------------------------------------------------------
+ PARTE B - SU OGNI PC DELL'UFFICIO
+---------------------------------------------------------------------
+
+B1. Premi  tasto Windows + R , scrivi il percorso di rete, es.
+        \\SERVER01\ControlloScadenze
+    e premi INVIO. Si apre la cartella del server.
+      - Se chiede nome utente e password (uffici SENZA dominio):
+        inserisci un utente e la password DEL SERVER
+        (es.  SERVER01\mario ) e spunta "Memorizza credenziali".
+        Consiglio: crea sul server un utente per ogni persona (o uno comune
+        per l'ufficio) con password.
+
+B2. Doppio clic su  "Installa su questo PC.bat"
+    -> sul desktop compare l'icona "Controllo Scadenze".
+
+B3. Apri il programma dall'icona sul desktop.
+      - "Windows ha protetto il PC"  ->  "Ulteriori informazioni" > "Esegui comunque"
+        (succede perche' il programma non e' firmato digitalmente).
+      - Se ad OGNI avvio compare "Avviso di sicurezza - Apri file":
+        Pannello di controllo > Opzioni Internet > scheda Sicurezza > Intranet locale
+        > Siti > Avanzate > aggiungi   file://SERVER01   (nome del tuo server)
+        > Aggiungi > Chiudi > OK.
+
+B4. CONTROLLO: nel programma vai in Impostazioni > "Cartella dati condivisa".
+    "Cartella dati in uso" deve essere:
+        \\SERVER01\ControlloScadenze\dati
+    e in alto a destra "Collegati" mostra quante persone lo stanno usando.
+
+B5. (Facoltativo) Impostazioni > "Avvia con Windows": il programma si apre
+    all'accensione del PC solo se ci sono scadenze passate o entro 30 giorni.
+    Va attivato su ogni PC.
+
+
+---------------------------------------------------------------------
+ USO IN RETE - DA SAPERE
+---------------------------------------------------------------------
+- Piu' persone possono lavorare insieme: ogni modifica viene salvata subito sul
+  server e gli altri PC la vedono entro pochi secondi.
 - Se due persone modificano la STESSA scheda nello stesso istante, resta l'ultima salvata.
-- Ogni giorno viene salvata una copia dei dati in  dati\backup  (ultimi 60 giorni).
+- Pallino ROSSO in alto a destra = scadenze gia' passate (clic per l'elenco).
+  Pallino GIALLO = scadenze entro 30 giorni (clic per l'elenco).
+- Backup automatico giornaliero in  C:\ControlloScadenze\dati\backup  (ultimi 60 giorni).
+  Consiglio: includi C:\ControlloScadenze\dati nel backup del server.
+- Per AGGIORNARE il programma: chiudilo su tutti i PC e sostituisci solo
+  ControlloScadenze.exe sul server. NON toccare la cartella "dati".
 
-PALLINI IN ALTO A DESTRA
-- Pallino ROSSO con numero: scadenze gia' passate. Clic per vederle.
-- Pallino GIALLO con numero: scadenze entro 30 giorni. Clic per vederle.
-  Dall'elenco puoi segnare subito "Fatto" oppure modificare la scadenza.
-
-IN ALTERNATIVA (programma installato su ogni PC)
-Puoi anche copiare ControlloScadenze.exe sul singolo PC e, dal programma,
-in Impostazioni > "Cartella dati condivisa" indicare  \\SERVER\Scadenze\ControlloScadenze\dati
-(meglio il percorso completo \\SERVER\... invece della lettera di unita').
-
-COME SI USA
-1. Elementi: aggiungi auto, droni, PC, software, dipendenti, sede, contratti...
-   Alla creazione il programma propone le scadenze tipiche: spunta e metti la data.
-2. Cruscotto: SCADUTO (rosso), URGENTE entro 7 gg (arancio), IN SCADENZA (giallo), REGOLARE (verde).
-3. Quando hai fatto una cosa premi "Fatto": va nello Storico e viene creata la scadenza successiva.
-4. Categorie e modelli: puoi cambiare/aggiungere categorie, campi e tipi di scadenza.
-5. Impostazioni: avvio automatico con Windows (per ogni PC), backup, esportazione Excel.
+PROBLEMI FREQUENTI
+- "Impossibile accedere a \\SERVER01\..."  -> server spento, nome errato
+  (prova con l'indirizzo IP: \\192.168.1.10\ControlloScadenze), rete del server
+  impostata come "Pubblica", oppure firewall (vedi M3).
+- Il programma dice "NON salvato" -> l'utente non ha il permesso di scrittura (vedi M1 e M2).
+- "Il file dati e' occupato da un altro PC" -> riprova dopo qualche secondo.
 
 NOTA: le periodicita' proposte (corsi sicurezza, revisioni...) sono indicative:
-verificale con il tuo consulente/RSPP e modificale se necessario.
+verificale con il tuo consulente/RSPP e modificale in "Categorie e modelli".
