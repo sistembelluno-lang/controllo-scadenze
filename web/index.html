@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controllo Scadenze</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ccircle cx='32' cy='34' r='19' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Cpath d='M32 22v13l8 5' stroke='%2322d3ee' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='14' r='8' fill='%23ef4444'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a101d; --bg2:#0e1627; --panel:#121c31; --panel2:#17233d; --line:#243453; --line2:#2f4369;
+  --text:#e6edf7; --muted:#8b9cbb; --dim:#5d6f91;
+  --accent:#22d3ee; --accent2:#0ea5c6; --accentbg:rgba(34,211,238,.10);
+  --red:#ef4444; --redbg:rgba(239,68,68,.13);
+  --orange:#f97316; --orangebg:rgba(249,115,22,.13);
+  --amber:#eab308; --amberbg:rgba(234,179,8,.12);
+  --green:#22c55e; --greenbg:rgba(34,197,94,.11);
+  --gray:#64748b; --graybg:rgba(100,116,139,.15);
+  --mono: "Cascadia Mono","Consolas","SFMono-Regular",ui-monospace,monospace;
+  --sans: "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);
+  background-image:radial-gradient(circle at 1px 1px, rgba(120,150,200,.07) 1px, transparent 0);background-size:22px 22px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.mono{font-family:var(--mono)}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#0d1730,#0b1426);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:18px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:#07101f;border:1px solid var(--line2);display:grid;place-items:center;flex:none;
+  box-shadow:0 0 0 3px rgba(34,211,238,.06), inset 0 0 12px rgba(34,211,238,.15)}
+.brand h1{margin:0;font:700 17px/1.1 var(--mono);letter-spacing:.06em;color:var(--accent);text-shadow:0 0 12px rgba(34,211,238,.35)}
+.brand h1 span{color:var(--text)}
+.brand small{display:block;color:var(--muted);font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hstatus{margin-left:auto;display:flex;gap:14px;align-items:center;font:12px var(--mono);color:var(--muted)}
+.hstatus .pill{display:flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg2)}
+#clock{color:var(--text)}
+.led{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none;background:var(--gray)}
+.led.scaduta{background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.2s infinite}
+.led.urgente{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+.led.avviso{background:var(--amber);box-shadow:0 0 7px var(--amber)}
+.led.ok{background:var(--green);box-shadow:0 0 7px var(--green)}
+.led.done,.led.sospesa{background:var(--gray)}
+@keyframes blink{50%{opacity:.35}}
+
+/* ---------- nav ---------- */
+nav{display:flex;gap:4px;padding:8px 20px 0;border-bottom:1px solid var(--line);background:var(--bg2);overflow-x:auto;position:sticky;top:59px;z-index:19}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 14px 10px;cursor:pointer;
+  font:600 13px var(--sans);letter-spacing:.02em;white-space:nowrap;display:flex;gap:7px;align-items:center}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--accent);border-bottom-color:var(--accent)}
+nav .count{background:var(--red);color:#fff;border-radius:999px;font:700 11px var(--mono);padding:1px 6px}
+
+main{padding:20px;max-width:1500px;margin:0 auto}
+.offline{display:none;background:var(--redbg);border:1px solid var(--red);color:#fecaca;padding:10px 14px;border-radius:var(--r);margin-bottom:14px}
+.offline.show{display:block}
+
+/* ---------- generic ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:18px}
+.panel > .ph{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ph .sp{flex:1}
+.pb{padding:14px 16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.toolbar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);border-radius:8px;
+  padding:7px 12px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent2);border-color:var(--accent2);color:#04131a}
+.btn.primary:hover{background:var(--accent);color:#04131a}
+.btn.danger{border-color:rgba(239,68,68,.5);color:#fca5a5}
+.btn.danger:hover{background:var(--redbg);border-color:var(--red)}
+.btn.ok{border-color:rgba(34,197,94,.5);color:#86efac}
+.btn.ok:hover{background:var(--greenbg);border-color:var(--green)}
+.btn.sm{padding:4px 8px;font-size:12px;border-radius:6px}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text);border-color:var(--line2)}
+input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{
+  background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;outline:none;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentbg)}
+input[type=date]{color-scheme:dark}
+select{cursor:pointer}
+textarea{width:100%;min-height:70px;resize:vertical}
+label.chk{display:inline-flex;gap:7px;align-items:center;cursor:pointer;color:var(--muted)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+
+/* ---------- tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;position:relative;overflow:hidden;transition:.15s}
+.tile:hover{border-color:var(--line2);transform:translateY(-1px)}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.tile .lbl{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.tile .num{font:700 38px/1.1 var(--mono);margin-top:6px;color:var(--c)}
+.tile .sub{color:var(--dim);font-size:12px}
+
+/* ---------- tables ---------- */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:default;user-select:none}
+th.sortable{cursor:pointer}
+th.sortable:hover{color:var(--text)}
+td{padding:9px 10px;border-bottom:1px solid rgba(36,52,83,.6);vertical-align:middle}
+tbody tr:hover{background:rgba(34,211,238,.035)}
+tr.r-scaduta td:first-child{box-shadow:inset 3px 0 var(--red)}
+tr.r-urgente td:first-child{box-shadow:inset 3px 0 var(--orange)}
+tr.r-avviso td:first-child{box-shadow:inset 3px 0 var(--amber)}
+td.acts{white-space:nowrap;text-align:right}
+.badge{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--mono);letter-spacing:.06em;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.badge.scaduta{background:var(--redbg);color:#fca5a5}
+.badge.urgente{background:var(--orangebg);color:#fdba74}
+.badge.avviso{background:var(--amberbg);color:#fde047}
+.badge.ok{background:var(--greenbg);color:#86efac}
+.badge.done,.badge.sospesa{background:var(--graybg);color:#cbd5e1}
+.days{font:600 13px var(--mono)}
+.days.scaduta{color:var(--red)}.days.urgente{color:var(--orange)}.days.avviso{color:var(--amber)}.days.ok{color:var(--green)}
+.el-name{font-weight:600}
+.el-sub{color:var(--muted);font-size:12px}
+.cat-ico{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);margin-right:8px;flex:none;font-size:14px}
+.cell-el{display:flex;align-items:center}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.muted{color:var(--muted)}
+.note-cell{max-width:260px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- categories / elements ---------- */
+.catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.catcard{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer}
+.catcard:hover{border-color:var(--line2)}
+.catcard .t{display:flex;align-items:center;gap:8px;font-weight:700}
+.catcard .bars{display:flex;gap:10px;margin-top:10px;font:12px var(--mono);color:var(--muted);flex-wrap:wrap}
+.catcard .bars span{display:flex;align-items:center;gap:5px}
+.group-h{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font:700 13px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.group-h::after{content:"";flex:1;height:1px;background:var(--line)}
+.elgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.elcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;cursor:pointer;position:relative}
+.elcard:hover{border-color:var(--accent)}
+.elcard.inactive{opacity:.5}
+.elcard .top{display:flex;align-items:center;gap:8px}
+.elcard .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elcard .fl{color:var(--muted);font-size:12px;margin-top:4px;min-height:18px}
+.elcard .nx{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px}
+.kv b{color:var(--muted);font-weight:600}
+
+/* ---------- calendar ---------- */
+.cal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.cal-head h2{margin:0 8px;font:700 18px var(--mono);text-transform:capitalize;min-width:220px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.cal .dow{padding:8px;font:700 11px var(--mono);letter-spacing:.1em;color:var(--muted);background:var(--bg2);text-align:center;border-bottom:1px solid var(--line)}
+.cal .day{min-height:108px;border-right:1px solid rgba(36,52,83,.7);border-bottom:1px solid rgba(36,52,83,.7);padding:5px;display:flex;flex-direction:column;gap:3px}
+.cal .day:nth-child(7n){border-right:0}
+.cal .day.other{background:rgba(0,0,0,.18)}
+.cal .day.other .dn{color:var(--dim)}
+.cal .day.today{outline:2px solid var(--accent);outline-offset:-2px}
+.cal .dn{font:600 12px var(--mono);color:var(--muted)}
+.chip{font-size:11px;padding:2px 6px;border-radius:5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid}
+.chip.scaduta{background:var(--redbg);border-color:var(--red)}
+.chip.urgente{background:var(--orangebg);border-color:var(--orange)}
+.chip.avviso{background:var(--amberbg);border-color:var(--amber)}
+.chip.ok{background:var(--greenbg);border-color:var(--green)}
+.chip.done,.chip.sospesa{background:var(--graybg);border-color:var(--gray);text-decoration:line-through;color:var(--muted)}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(3,7,15,.72);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:5vh 16px;overflow-y:auto}
+.overlay.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:14px;width:100%;max-width:640px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.modal.wide{max-width:880px}
+.modal .mh{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal .mh h3{margin:0;font:700 14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);flex:1}
+.modal .mb{padding:18px}
+.modal .mf{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.modal .mf .sp{flex:1}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.form .full{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:5px}
+.field > label{font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.field .hint{font-size:12px;color:var(--dim)}
+.tplrow{display:grid;grid-template-columns:24px 1fr 150px 90px;gap:10px;align-items:center;padding:7px 8px;border-radius:8px}
+.tplrow:nth-child(odd){background:rgba(255,255,255,.02)}
+.tplrow .m{font:12px var(--mono);color:var(--muted)}
+.sect{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line2)}
+.sect h4{margin:0 0 10px;font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.mrow{display:grid;grid-template-columns:1fr 110px 110px 34px;gap:8px;margin-bottom:6px}
+.tpl-head{display:grid;grid-template-columns:1fr 110px 110px 34px;gap:8px;font:700 10px var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;margin-bottom:4px}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);background:var(--panel2);border:1px solid var(--accent);color:var(--text);
+  padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;z-index:80;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{border-color:var(--red)}
+
+.welcome{text-align:center;padding:50px 20px}
+.welcome h2{font:700 22px var(--mono);color:var(--accent);margin:0 0 8px}
+.welcome p{color:var(--muted);max-width:620px;margin:0 auto 20px}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.path{font:12px var(--mono);background:var(--bg2);border:1px solid var(--line);padding:6px 9px;border-radius:6px;word-break:break-all;color:var(--muted)}
+
+#printHeader{display:none}
+@media (max-width:760px){
+  header{flex-wrap:wrap}.hstatus{margin-left:0}
+  .form{grid-template-columns:1fr}
+  .tplrow{grid-template-columns:24px 1fr 130px}.tplrow .m{display:none}
+  main{padding:14px}
+  nav{top:auto;position:static}
+}
+@media print{
+  body{background:#fff;color:#000;font-size:11px}
+  header,nav,.toolbar,.acts,.no-print,.overlay,.toast{display:none!important}
+  #printHeader{display:block;margin-bottom:10px}
+  .panel{border:1px solid #999;background:#fff}
+  th,td{color:#000;border-color:#bbb}
+  .badge,.days{color:#000!important;background:none!important;border:1px solid #888}
+  tr td:first-child{box-shadow:none!important}
+  main{max-width:none;padding:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>
+    </div>
+    <div style="min-width:0">
+      <h1>CONTROLLO<span>_</span>SISTEM</h1>
+      <small id="officeName">Gestione scadenze ufficio</small>
+    </div>
+  </div>
+  <div class="hstatus">
+    <div class="pill" id="hdrSummary"><span class="led ok"></span> —</div>
+    <div class="pill" id="saveState"><span class="led ok"></span> Salvato</div>
+    <div class="pill" id="clock">--</div>
+  </div>
+</header>
+<nav id="nav"></nav>
+<main>
+  <div class="offline" id="offline">⚠ Connessione con il programma persa. Chiudi questa finestra e riavvia <b>ControlloScadenze.exe</b>.</div>
+  <div id="printHeader"></div>
+  <div id="view"></div>
+</main>
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+
+<script>
+"use strict";
+/* =====================================================================
+   CONTROLLO_SISTEM — Gestione scadenze
+   ===================================================================== */
+
+const NAV = [
+  {id:'cruscotto', label:'Cruscotto', ico:'◉'},
+  {id:'scadenze', label:'Scadenze', ico:'⏱'},
+  {id:'elementi', label:'Elementi', ico:'▦'},
+  {id:'calendario', label:'Calendario', ico:'▤'},
+  {id:'storico', label:'Storico', ico:'✔'},
+  {id:'categorie', label:'Categorie e modelli', ico:'⚙'},
+  {id:'impostazioni', label:'Impostazioni', ico:'☰'},
+];
+
+const STATI = {
+  scaduta:{label:'SCADUTA', ord:0},
+  urgente:{label:'URGENTE', ord:1},
+  avviso:{label:'IN SCADENZA', ord:2},
+  ok:{label:'REGOLARE', ord:3},
+  sospesa:{label:'SOSPESA', ord:4},
+  done:{label:'COMPLETATA', ord:5},
+};
+
+const RICORRENZE = [
+  [0,'Nessuna (una tantum)'],[1,'Ogni mese'],[2,'Ogni 2 mesi'],[3,'Ogni 3 mesi'],[4,'Ogni 4 mesi'],[6,'Ogni 6 mesi'],
+  [12,'Ogni anno'],[18,'Ogni 18 mesi'],[24,'Ogni 2 anni'],[36,'Ogni 3 anni'],[48,'Ogni 4 anni'],[60,'Ogni 5 anni'],[120,'Ogni 10 anni']
+];
+
+/* Categorie predefinite: tutto modificabile dalla sezione "Categorie e modelli".
+   mesi = periodicità di rinnovo (0 = una tantum), preavviso = giorni di anticipo. */
+const DEFAULT_CATS = [
+  {id:'auto', nome:'Automezzi aziendali', icona:'🚗', campi:['Targa','Marca e modello','N. telaio','Km attuali','Alimentazione'], modelli:[
+    ['Bollo auto',12,30],['Assicurazione RCA',12,30],['Revisione',24,45],['Tagliando / manutenzione ordinaria',12,30],
+    ['Cambio gomme invernali',12,20],['Cambio gomme estive',12,20],['Manutenzione straordinaria',0,15],
+    ['Scadenza leasing / noleggio',0,90],['Telepass / carta carburante',12,30],['Kit pronto soccorso / estintore a bordo',12,30]]},
+  {id:'droni', nome:'Droni', icona:'🛸', campi:['Modello','N. di serie','Classe (C0-C6)','Codice operatore / QR','Peso al decollo (g)'], modelli:[
+    ['Assicurazione RC drone',12,30],['Manutenzione / revisione periodica',12,30],['Registrazione operatore (D-Flight)',12,30],
+    ['Aggiornamento firmware',6,15],['Sostituzione batterie',24,30],['Autorizzazione / dichiarazione operativa',12,45]]},
+  {id:'pc', nome:'PC e hardware', icona:'💻', campi:['Marca e modello','N. di serie','Assegnato a','Ubicazione'], modelli:[
+    ['Scadenza garanzia',0,60],['Antivirus / sicurezza',12,30],['Verifica backup',3,7],['Manutenzione / pulizia',12,15],
+    ['Sostituzione programmata',0,90],['Contratto assistenza',12,30]]},
+  {id:'software', nome:'Software e servizi', icona:'💿', campi:['Fornitore','N. licenza / contratto','Postazioni','Account'], modelli:[
+    ['Rinnovo licenza',12,30],['Abbonamento',12,30],['Dominio internet',12,45],['Casella PEC',12,45],['Firma digitale',36,60],
+    ['Certificato SSL',12,30],['Hosting / cloud',12,30],['Software gestionale - canone',12,30]]},
+  {id:'personale', nome:'Personale e formazione', icona:'👷', campi:['Mansione','Reparto','Email','Telefono'], modelli:[
+    ['Sicurezza lavoratori - aggiornamento',60,60],['Corso preposto - aggiornamento',24,60],['Corso dirigente - aggiornamento',60,60],
+    ['RSPP / ASPP - aggiornamento',60,60],['RLS - aggiornamento',12,45],['Primo soccorso - aggiornamento',36,60],
+    ['Antincendio - aggiornamento',60,60],['Visita medica (sorveglianza sanitaria)',12,30],['Carrelli elevatori / PLE',60,60],
+    ['Lavori in quota / DPI 3ª cat.',60,60],['Attestato pilota drone A1/A3',60,60],['Attestato pilota drone A2',60,60],
+    ['Patente di guida',120,60],['Corso generico',0,30]]},
+  {id:'sede', nome:'Sede e impianti', icona:'🏢', campi:['Indirizzo / ubicazione','Ditta manutentrice','Riferimento'], modelli:[
+    ['Controllo estintori',6,15],['Manutenzione caldaia',12,30],['Controllo fumi caldaia',24,30],['Verifica impianto di terra (DPR 462)',60,60],
+    ['Manutenzione condizionatori / F-gas',12,30],['Verifica luci di emergenza',6,15],['Aggiornamento DVR',0,30],['Assicurazione locali',12,30]]},
+  {id:'contratti', nome:'Contratti e documenti', icona:'📄', campi:['Controparte','N. contratto','Referente'], modelli:[
+    ['Rinnovo contratto',12,60],['Polizza assicurativa',12,30],['Disdetta (termine ultimo)',0,30],['Quota associativa / iscrizione albo',12,30],
+    ['Utenza (luce/gas/telefono)',12,30],['Affitto / locazione',12,90],['Certificazione (es. ISO)',12,60]]},
+  {id:'altro', nome:'Altro', icona:'📦', campi:['Descrizione','Riferimento'], modelli:[['Scadenza generica',0,30]]},
+];
+
+/* ---------------- stato ---------------- */
+let db = null;
+let info = {};
+const ui = {
+  view:'cruscotto',
+  f:{q:'', cat:'', stato:'attive', el:''},
+  sort:{k:'data', dir:1},
+  elf:{q:'', cat:'', inattivi:false},
+  cal:null,
+  storico:{q:''},
+};
+
+/* ---------------- utilità ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const pad = n => String(n).padStart(2,'0');
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayISO = () => isoDate(new Date());
+function parseD(s){ if(!s) return null; const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function fmtD(s){ const d = parseD(s); return d ? `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}` : '—'; }
+function daysTo(s){ const d = parseD(s); if(!d) return null; const t = new Date(); t.setHours(0,0,0,0); return Math.round((d - t)/86400000); }
+function addMonths(s, m){
+  const d = parseD(s); if(!d) return '';
+  const day = d.getDate(); const r = new Date(d.getFullYear(), d.getMonth()+Number(m), 1);
+  const last = new Date(r.getFullYear(), r.getMonth()+1, 0).getDate();
+  r.setDate(Math.min(day, last)); return isoDate(r);
+}
+function addDays(n){ const d = new Date(); d.setDate(d.getDate()+n); return isoDate(d); }
+const money = v => (v===''||v==null||isNaN(v)) ? '' : Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+function ricLabel(m){ m = Number(m)||0; const f = RICORRENZE.find(r=>r[0]===m); return f ? (m===0?'Una tantum':f[1]) : `Ogni ${m} mesi`; }
+function daysLabel(g){
+  if(g==null) return '';
+  if(g===0) return 'oggi';
+  if(g===1) return 'domani';
+  if(g===-1) return 'ieri';
+  return g<0 ? `${-g} gg fa` : `tra ${g} gg`;
+}
+
+const cat = id => db.categorie.find(c=>c.id===id);
+const elem = id => db.elementi.find(e=>e.id===id);
+const preavvisoOf = s => (s.preavviso===''||s.preavviso==null) ? (Number(db.settings.preavvisoDefault)||30) : Number(s.preavviso);
+
+function statoOf(s){
+  if(s.stato==='completata') return 'done';
+  const e = elem(s.elementoId);
+  if(e && e.attivo===false) return 'sospesa';
+  const g = daysTo(s.data);
+  if(g==null) return 'ok';
+  if(g<0) return 'scaduta';
+  if(g<=7) return 'urgente';
+  if(g<=preavvisoOf(s)) return 'avviso';
+  return 'ok';
+}
+const openScadenze = () => db.scadenze.filter(s=>s.stato!=='completata');
+const activeScadenze = () => openScadenze().filter(s=>statoOf(s)!=='sospesa');
+function counts(list){
+  const c = {scaduta:0,urgente:0,avviso:0,ok:0};
+  list.forEach(s=>{ const st=statoOf(s); if(c[st]!=null) c[st]++; });
+  return c;
+}
+function badge(st){ return `<span class="badge ${st}"><span class="led ${st}"></span>${STATI[st].label}</span>`; }
+
+/* ---------------- comunicazione con il programma ---------------- */
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  if(!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r;
+}
+let saveTimer = null, saving = false, pendingSave = false;
+function save(){
+  setSaveState('pending');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(doSave, 250);
+}
+async function doSave(){
+  if(saving){ pendingSave = true; return; }
+  saving = true;
+  try{
+    db.salvatoIl = new Date().toISOString();
+    await api('/api/data', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(db, null, 1)});
+    setSaveState('ok');
+  }catch(e){
+    setSaveState('err'); toast('Errore di salvataggio: '+e.message, true);
+  }finally{
+    saving = false;
+    if(pendingSave){ pendingSave = false; doSave(); }
+  }
+}
+function setSaveState(s){
+  const el = $('#saveState');
+  if(s==='ok') el.innerHTML = '<span class="led ok"></span> Salvato';
+  else if(s==='pending') el.innerHTML = '<span class="led avviso"></span> Salvataggio…';
+  else el.innerHTML = '<span class="led scaduta"></span> NON salvato';
+}
+function toast(msg, err){
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err?' err':'');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='toast', 2600);
+}
+
+/* heartbeat: alla chiusura della finestra il programma si chiude da solo */
+function ping(){
+  fetch('/api/ping',{method:'POST'}).then(()=>$('#offline').classList.remove('show'))
+    .catch(()=>$('#offline').classList.add('show'));
+}
+setInterval(ping, 20000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) ping(); });
+window.addEventListener('pagehide', ()=>{ try{ navigator.sendBeacon('/api/bye'); }catch(e){} });
+
+/* ---------------- dati iniziali ---------------- */
+function defaultDB(){
+  return {
+    version:1,
+    settings:{nomeUfficio:'', preavvisoDefault:30},
+    categorie: DEFAULT_CATS.map(c=>({id:c.id, nome:c.nome, icona:c.icona, campi:[...c.campi],
+      modelli:c.modelli.map(([nome,mesi,preavviso])=>({nome,mesi,preavviso}))})),
+    elementi:[], scadenze:[]
+  };
+}
+function normalize(d){
+  d.version = d.version||1;
+  d.settings = Object.assign({nomeUfficio:'', preavvisoDefault:30}, d.settings||{});
+  d.categorie = Array.isArray(d.categorie) ? d.categorie : [];
+  d.elementi = Array.isArray(d.elementi) ? d.elementi : [];
+  d.scadenze = Array.isArray(d.scadenze) ? d.scadenze : [];
+  d.categorie.forEach(c=>{ c.campi = c.campi||[]; c.modelli = c.modelli||[]; c.icona = c.icona||'📦'; });
+  d.elementi.forEach(e=>{ e.campi = e.campi||{}; if(e.attivo===undefined) e.attivo = true; });
+  d.scadenze.forEach(s=>{ s.stato = s.stato||'aperta'; });
+  return d;
+}
+
+function loadExample(){
+  const mk = (catId, nome, campi, resp) => { const e={id:uid(), categoriaId:catId, nome, campi, responsabile:resp||'', note:'', attivo:true}; db.elementi.push(e); return e; };
+  const sc = (e, tipo, giorni, mesi, preavviso, costo, note) => db.scadenze.push({id:uid(), elementoId:e.id, tipo, data:addDays(giorni), ricorrenzaMesi:mesi, preavviso, costo:costo??'', note:note||'', stato:'aperta'});
+  const a = mk('auto','Fiat Panda',{'Targa':'GA123BC','Marca e modello':'Fiat Panda 1.2','Km attuali':'84.500'},'Ufficio tecnico');
+  sc(a,'Bollo auto',18,12,30,210); sc(a,'Assicurazione RCA',5,12,30,640); sc(a,'Revisione',-4,24,45,79,'Prenotare in officina');
+  sc(a,'Cambio gomme estive',130,12,20); sc(a,'Tagliando / manutenzione ordinaria',75,12,30,280,'oppure ogni 15.000 km');
+  const b = mk('auto','Ford Transit',{'Targa':'FT456DE','Marca e modello':'Ford Transit Custom'},'Magazzino');
+  sc(b,'Bollo auto',160,12,30,390); sc(b,'Assicurazione RCA',220,12,30,980); sc(b,'Revisione',300,24,45,79);
+  const d = mk('droni','DJI Mavic 3 Enterprise',{'Modello':'Mavic 3E','N. di serie':'1581F5FHD23','Classe (C0-C6)':'C2'},'Mario Rossi');
+  sc(d,'Assicurazione RC drone',40,12,30,180); sc(d,'Manutenzione / revisione periodica',95,12,30); sc(d,'Registrazione operatore (D-Flight)',27,12,30,6);
+  const p1 = mk('personale','Mario Rossi',{'Mansione':'Tecnico / pilota APR','Reparto':'Rilievi'},'');
+  sc(p1,'Sicurezza lavoratori - aggiornamento',400,60,60); sc(p1,'Primo soccorso - aggiornamento',22,36,60,120); sc(p1,'Attestato pilota drone A2',540,60,60);
+  sc(p1,'Visita medica (sorveglianza sanitaria)',3,12,30);
+  const p2 = mk('personale','Laura Bianchi',{'Mansione':'Impiegata amministrativa','Reparto':'Amministrazione'},'');
+  sc(p2,'Sicurezza lavoratori - aggiornamento',650,60,60); sc(p2,'Antincendio - aggiornamento',58,60,60,150);
+  const s1 = mk('software','Microsoft 365 Business',{'Fornitore':'Microsoft','Postazioni':'8'},'Amministrazione');
+  sc(s1,'Abbonamento',33,12,30,1150);
+  const s2 = mk('software','Dominio e PEC aziendale',{'Fornitore':'Aruba'},'Amministrazione');
+  sc(s2,'Dominio internet',190,12,45,25); sc(s2,'Casella PEC',12,12,45,10);
+  const h = mk('pc','PC Ufficio tecnico 01',{'Marca e modello':'Dell OptiPlex 7010','Assegnato a':'Mario Rossi'},'');
+  sc(h,'Scadenza garanzia',260,0,60); sc(h,'Verifica backup',9,3,7);
+  const se = mk('sede','Sede principale',{'Indirizzo / ubicazione':'Via Roma 1'},'');
+  sc(se,'Controllo estintori',14,6,15,90); sc(se,'Manutenzione caldaia',110,12,30,160);
+  save(); render(); toast('Dati di esempio caricati');
+}
+
+/* ---------------- navigazione ---------------- */
+function go(view){ ui.view = view; render(); window.scrollTo(0,0); }
+function renderNav(){
+  const c = counts(activeScadenze());
+  const n = c.scaduta + c.urgente;
+  $('#nav').innerHTML = NAV.map(n2=>`<button class="${ui.view===n2.id?'active':''}" onclick="go('${n2.id}')"><span>${n2.ico}</span>${n2.label}${n2.id==='scadenze'&&n?`<span class="count">${n}</span>`:''}</button>`).join('');
+  $('#hdrSummary').innerHTML = c.scaduta ? `<span class="led scaduta"></span> ${c.scaduta} scadut${c.scaduta>1?'e':'a'}`
+    : c.urgente ? `<span class="led urgente"></span> ${c.urgente} entro 7 gg`
+    : c.avviso ? `<span class="led avviso"></span> ${c.avviso} in preavviso` : `<span class="led ok"></span> Tutto regolare`;
+  document.title = (n ? `(${n}) ` : '') + 'Controllo Scadenze' + (db.settings.nomeUfficio ? ' — '+db.settings.nomeUfficio : '');
+  $('#officeName').textContent = db.settings.nomeUfficio ? db.settings.nomeUfficio + ' · gestione scadenze' : 'Gestione scadenze ufficio';
+}
+function render(){
+  renderNav();
+  const v = {cruscotto:viewDashboard, scadenze:viewScadenze, elementi:viewElementi, calendario:viewCalendario,
+    storico:viewStorico, categorie:viewCategorie, impostazioni:viewImpostazioni}[ui.view] || viewDashboard;
+  $('#view').innerHTML = v();
+  if(ui.view==='impostazioni') loadInfo();
+}
+
+/* ---------------- tabella scadenze (riusata) ---------------- */
+function scadRow(s, opts={}){
+  const e = elem(s.elementoId) || {nome:'(elemento eliminato)', campi:{}};
+  const c = cat(e.categoriaId) || {icona:'📦', nome:''};
+  const st = statoOf(s); const g = daysTo(s.data);
+  const sub = firstField(e);
+  return `<tr class="r-${st}">
+    <td>${badge(st)}</td>
+    <td class="mono">${fmtD(s.data)}</td>
+    <td><span class="days ${st}">${st==='done'?'':daysLabel(g)}</span></td>
+    ${opts.noEl?'':`<td><div class="cell-el"><span class="cat-ico" title="${esc(c.nome)}">${esc(c.icona)}</span><div><div class="el-name">${esc(e.nome)}</div>${sub?`<div class="el-sub">${esc(sub)}</div>`:''}</div></div></td>`}
+    <td>${esc(s.tipo)}</td>
+    ${opts.compact?'':`<td class="muted">${ricLabel(s.ricorrenzaMesi)}</td>
+    <td class="muted">${esc(s.responsabile||e.responsabile||'')}</td>
+    <td class="mono">${money(s.costo)}</td>
+    <td class="note-cell" title="${esc(s.note)}">${esc(s.note)}</td>`}
+    <td class="acts">
+      ${s.stato!=='completata'?`<button class="btn ok sm" onclick="formCompleta('${s.id}')" title="Segna come fatto / rinnova">✔ Fatto</button>`:''}
+      <button class="btn sm ghost" onclick="formScadenza('${s.id}')" title="Modifica">✎</button>
+      ${opts.compact?'':`<button class="btn sm ghost" onclick="delScadenza('${s.id}')" title="Elimina">🗑</button>`}
+    </td></tr>`;
+}
+function firstField(e){
+  const c = cat(e.categoriaId); if(!c) return '';
+  for(const k of c.campi){ if(e.campi && e.campi[k]) return `${k}: ${e.campi[k]}`; }
+  return '';
+}
+function sortList(list){
+  const {k,dir} = ui.sort;
+  const key = {
+    data: s=>s.data||'9999', stato: s=>STATI[statoOf(s)].ord + (s.data||''),
+    elemento: s=>(elem(s.elementoId)||{}).nome?.toLowerCase()||'', tipo: s=>s.tipo.toLowerCase(),
+    costo: s=>Number(s.costo)||0,
+  }[k] || (s=>s.data);
+  return list.slice().sort((a,b)=>{ const x=key(a), y=key(b); return (x>y?1:x<y?-1:0)*dir; });
+}
+function setSort(k){ ui.sort = {k, dir: ui.sort.k===k ? -ui.sort.dir : 1}; render(); }
+function th(k,label){ const a = ui.sort.k===k ? (ui.sort.dir>0?' ▲':' ▼') : ''; return `<th class="sortable" onclick="setSort('${k}')">${label}${a}</th>`; }
+
+/* ---------------- CRUSCOTTO ---------------- */
+function viewDashboard(){
+  if(!db.elementi.length){
+    return `<div class="panel"><div class="welcome">
+      <h2>Benvenuto in CONTROLLO_SISTEM</h2>
+      <p>Qui puoi tenere sotto controllo tutte le scadenze dell'ufficio: automezzi (bollo, assicurazione, revisione, gomme…), droni, PC, licenze software,
+      corsi di formazione e sicurezza del personale, impianti della sede, contratti e qualsiasi altra cosa.<br><br>
+      Inizia aggiungendo un <b>elemento</b> (un'auto, un drone, un dipendente…): il programma ti proporrà le scadenze tipiche da inserire.</p>
+      <button class="btn primary" onclick="formElemento()">＋ Aggiungi il primo elemento</button>
+      <button class="btn" onclick="loadExample()">Carica dati di esempio</button>
+    </div></div>`;
+  }
+  const act = activeScadenze();
+  const c = counts(act);
+  const in90 = act.filter(s=>{const g=daysTo(s.data); return g>=0 && g<=90;});
+  const cost90 = in90.reduce((a,s)=>a+(Number(s.costo)||0),0);
+  const tile = (st,label,num,sub,col) => `<div class="tile" style="--c:var(--${col})" onclick="ui.f={q:'',cat:'',stato:'${st}',el:''};go('scadenze')">
+     <div class="lbl"><span class="led ${st==='attive'?'ok':st}"></span>${label}</div><div class="num">${num}</div><div class="sub">${sub}</div></div>`;
+  const todo = sortByDate(act.filter(s=>['scaduta','urgente','avviso'].includes(statoOf(s))));
+  const next = sortByDate(act.filter(s=>statoOf(s)==='ok')).slice(0,8);
+  const catCards = db.categorie.map(ct=>{
+    const els = db.elementi.filter(e=>e.categoriaId===ct.id && e.attivo!==false);
+    if(!els.length) return '';
+    const ids = new Set(els.map(e=>e.id));
+    const cc = counts(act.filter(s=>ids.has(s.elementoId)));
+    return `<div class="catcard" onclick="ui.f={q:'',cat:'${ct.id}',stato:'attive',el:''};go('scadenze')">
+      <div class="t"><span class="cat-ico">${esc(ct.icona)}</span>${esc(ct.nome)}<span class="muted" style="margin-left:auto;font-weight:400;font-size:12px">${els.length} el.</span></div>
+      <div class="bars">
+        <span><span class="led ${cc.scaduta?'scaduta':''}"></span>${cc.scaduta} scadute</span>
+        <span><span class="led ${cc.urgente?'urgente':''}"></span>${cc.urgente} urgenti</span>
+        <span><span class="led ${cc.avviso?'avviso':''}"></span>${cc.avviso} in arrivo</span>
+        <span><span class="led ok"></span>${cc.ok} ok</span>
+      </div></div>`;
+  }).join('');
+  return `
+  <div class="tiles">
+    ${tile('scaduta','Scadute',c.scaduta,'da regolarizzare subito','red')}
+    ${tile('urgente','Entro 7 giorni',c.urgente,'attenzione','orange')}
+    ${tile('avviso','In preavviso',c.avviso,'da pianificare','amber')}
+    ${tile('ok','Regolari',c.ok,'nessuna azione','green')}
+    <div class="tile" style="--c:var(--accent)" onclick="go('calendario')"><div class="lbl">Costi prossimi 90 gg</div>
+      <div class="num" style="font-size:28px;margin-top:12px">${money(cost90)||'€ 0,00'}</div><div class="sub">${in90.length} scadenze nei prossimi 90 giorni</div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h2>⚠ Azioni richieste</h2><span class="sp"></span>
+      <button class="btn sm" onclick="formScadenza()">＋ Nuova scadenza</button></div>
+    <div class="tbl-wrap">${todo.length ? `<table><thead><tr><th>Stato</th><th>Data</th><th>Giorni</th><th>Elemento</th><th>Scadenza</th><th></th></tr></thead>
+      <tbody>${todo.map(s=>scadRow(s,{compact:true})).join('')}</tbody></table>`
+      : `<div class="empty">✔ Nessuna scadenza imminente. Tutto sotto controllo.</div>`}</div>
+  </div>
+  <div class="panel"><div class="ph"><h2>Stato per categoria</h2></div><div class="pb"><div class="catgrid">${catCards||'<div class="muted">Nessun elemento attivo.</div>'}</div></div></div>
+  <div class="panel"><div class="ph"><h2>Prossime scadenze regolari</h2><span class="sp"></span><button class="btn sm ghost" onclick="ui.f={q:'',cat:'',stato:'attive',el:''};go('scadenze')">Vedi tutte →</button></div>
+    <div class="tbl-wrap">${next.length?`<table><tbody>${next.map(s=>scadRow(s,{compact:true})).join('')}</tbody></table>`:'<div class="empty">Nessuna.</div>'}</div></div>`;
+}
+const sortByDate = l => l.slice().sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+
+/* ---------------- SCADENZE ---------------- */
+function filteredScadenze(){
+  const f = ui.f; const q = f.q.trim().toLowerCase();
+  let list = f.stato==='completate' ? db.scadenze.filter(s=>s.stato==='completata') : openScadenze();
+  if(f.stato==='attive') list = list.filter(s=>statoOf(s)!=='sospesa');
+  else if(['scaduta','urgente','avviso','ok','sospesa'].includes(f.stato)) list = list.filter(s=>statoOf(s)===f.stato);
+  else if(f.stato==='entro30') list = list.filter(s=>{const st=statoOf(s); const g=daysTo(s.data); return st!=='sospesa' && g<=30;});
+  if(f.cat) list = list.filter(s=>(elem(s.elementoId)||{}).categoriaId===f.cat);
+  if(f.el) list = list.filter(s=>s.elementoId===f.el);
+  if(q) list = list.filter(s=>{
+    const e = elem(s.elementoId)||{campi:{}};
+    return [s.tipo,s.note,e.nome,e.responsabile,...Object.values(e.campi||{})].join(' ').toLowerCase().includes(q);
+  });
+  return sortList(list);
+}
+function viewScadenze(){
+  const list = filteredScadenze();
+  const f = ui.f;
+  const tot = list.reduce((a,s)=>a+(Number(s.costo)||0),0);
+  const elSel = f.el ? elem(f.el) : null;
+  $('#printHeader').innerHTML = `<h2>Elenco scadenze ${esc(db.settings.nomeUfficio)}</h2><div>Stampato il ${fmtD(todayISO())}</div>`;
+  return `
+  <div class="toolbar">
+    <input type="search" placeholder="🔍 Cerca (targa, nome, tipo, note…)" value="${esc(f.q)}" oninput="ui.f.q=this.value;refreshTable()" style="min-width:260px">
+    <select onchange="ui.f.cat=this.value;render()"><option value="">Tutte le categorie</option>${db.categorie.map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${esc(c.icona)} ${esc(c.nome)}</option>`).join('')}</select>
+    <select onchange="ui.f.stato=this.value;render()">
+      ${[['attive','Tutte le attive'],['scaduta','Solo scadute'],['urgente','Entro 7 giorni'],['avviso','In preavviso'],['entro30','Entro 30 giorni (+ scadute)'],['ok','Regolari'],['sospesa','Sospese (elementi dismessi)'],['completate','Completate (storico)']]
+        .map(([v,l])=>`<option value="${v}" ${f.stato===v?'selected':''}>${l}</option>`).join('')}
+    </select>
+    ${elSel?`<span class="badge ok" style="cursor:pointer" onclick="ui.f.el='';render()">Elemento: ${esc(elSel.nome)} ✕</span>`:''}
+    <span class="sp"></span>
+    <button class="btn" onclick="exportCSV()">⇩ Excel (CSV)</button>
+    <button class="btn" onclick="window.print()">⎙ Stampa</button>
+    <button class="btn primary" onclick="formScadenza()">＋ Nuova scadenza</button>
+  </div>
+  <div class="panel"><div class="tbl-wrap" id="scadTable">${scadTable(list)}</div></div>
+  <div class="muted" id="scadFoot" style="font-size:12px">${list.length} scadenze · totale costi indicati: ${money(tot)||'€ 0,00'}</div>`;
+}
+function scadTable(list){
+  if(!list.length) return `<div class="empty">Nessuna scadenza trovata con questi filtri.</div>`;
+  return `<table><thead><tr>${th('stato','Stato')}${th('data','Data')}<th>Giorni</th>${th('elemento','Elemento')}${th('tipo','Scadenza')}<th>Ricorrenza</th><th>Responsabile</th>${th('costo','Costo')}<th>Note</th><th></th></tr></thead>
+    <tbody>${list.map(s=>scadRow(s)).join('')}</tbody></table>`;
+}
+function refreshTable(){
+  const list = filteredScadenze();
+  $('#scadTable').innerHTML = scadTable(list);
+  const tot = list.reduce((a,s)=>a+(Number(s.costo)||0),0);
+  $('#scadFoot').textContent = `${list.length} scadenze · totale costi indicati: ${money(tot)||'€ 0,00'}`;
+}
+
+/* ---------------- ELEMENTI ---------------- */
+function viewElementi(){
+  const f = ui.elf; const q = f.q.trim().toLowerCase();
+  let els = db.elementi.filter(e=>(f.inattivi || e.attivo!==false) && (!f.cat || e.categoriaId===f.cat));
+  if(q) els = els.filter(e=>[e.nome,e.responsabile,e.note,...Object.values(e.campi||{})].join(' ').toLowerCase().includes(q));
+  const groups = db.categorie.map(c=>{
+    const ge = els.filter(e=>e.categoriaId===c.id).sort((a,b)=>a.nome.localeCompare(b.nome));
+    if(!ge.length) return '';
+    return `<div class="group-h"><span class="cat-ico">${esc(c.icona)}</span>${esc(c.nome)} <span style="color:var(--dim)">(${ge.length})</span></div>
+      <div class="elgrid">${ge.map(elCard).join('')}</div>`;
+  }).join('');
+  const orphans = els.filter(e=>!cat(e.categoriaId));
+  return `
+  <div class="toolbar">
+    <input type="search" placeholder="🔍 Cerca elemento…" value="${esc(f.q)}" oninput="ui.elf.q=this.value;clearTimeout(window._et);window._et=setTimeout(()=>{render();const i=document.querySelector('.toolbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},200)" style="min-width:240px">
+    <select onchange="ui.elf.cat=this.value;render()"><option value="">Tutte le categorie</option>${db.categorie.map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${esc(c.icona)} ${esc(c.nome)}</option>`).join('')}</select>
+    <label class="chk"><input type="checkbox" ${f.inattivi?'checked':''} onchange="ui.elf.inattivi=this.checked;render()"> Mostra dismessi</label>
+    <span class="sp"></span>
+    <button class="btn primary" onclick="formElemento(null, ui.elf.cat)">＋ Nuovo elemento</button>
+  </div>
+  ${groups || (orphans.length?'':`<div class="panel"><div class="empty">Nessun elemento. Premi <b>＋ Nuovo elemento</b> per iniziare.</div></div>`)}
+  ${orphans.length?`<div class="group-h">Senza categoria</div><div class="elgrid">${orphans.map(elCard).join('')}</div>`:''}`;
+}
+function elCard(e){
+  const ss = openScadenze().filter(s=>s.elementoId===e.id);
+  const worst = ss.map(statoOf).sort((a,b)=>STATI[a].ord-STATI[b].ord)[0] || 'ok';
+  const nx = sortByDate(ss)[0];
+  const c = cat(e.categoriaId);
+  const fields = c ? c.campi.filter(k=>e.campi[k]).slice(0,2).map(k=>esc(e.campi[k])).join(' · ') : '';
+  return `<div class="elcard ${e.attivo===false?'inactive':''}" onclick="detailElemento('${e.id}')">
+    <div class="top"><span class="led ${e.attivo===false?'sospesa':ss.length?worst:''}"></span><span class="nm">${esc(e.nome)}</span>
+      <span class="muted mono" style="font-size:11px">${ss.length} scad.</span></div>
+    <div class="fl">${fields || (e.responsabile?esc(e.responsabile):'&nbsp;')}</div>
+    <div class="nx">${nx?`<span>${esc(nx.tipo)}</span><span class="days ${statoOf(nx)}">${fmtD(nx.data)}</span>`:`<span class="muted">Nessuna scadenza aperta</span>`}</div>
+  </div>`;
+}
+function detailElemento(id){
+  const e = elem(id); if(!e) return;
+  const c = cat(e.categoriaId) || {nome:'—', icona:'📦', campi:[]};
+  const keys = [...new Set([...c.campi, ...Object.keys(e.campi||{})])].filter(k=>e.campi[k]);
+  const ss = sortByDate(db.scadenze.filter(s=>s.elementoId===id && s.stato!=='completata'));
+  const done = db.scadenze.filter(s=>s.elementoId===id && s.stato==='completata').sort((a,b)=>(b.completataIl||'').localeCompare(a.completataIl||''));
+  openModal(`${c.icona} ${e.nome}`, `
+    <div class="kv">
+      <b>Categoria</b><span>${esc(c.nome)}</span>
+      ${keys.map(k=>`<b>${esc(k)}</b><span>${esc(e.campi[k])}</span>`).join('')}
+      ${e.responsabile?`<b>Responsabile</b><span>${esc(e.responsabile)}</span>`:''}
+      ${e.note?`<b>Note</b><span style="white-space:pre-wrap">${esc(e.note)}</span>`:''}
+      <b>Stato</b><span>${e.attivo===false?'Dismesso / non attivo (scadenze sospese)':'Attivo'}</span>
+    </div>
+    <div class="sect"><h4 style="display:flex;align-items:center">Scadenze aperte <span style="flex:1"></span><button class="btn sm primary" onclick="formScadenza(null,'${id}')">＋ Aggiungi scadenza</button></h4>
+      ${ss.length?`<div class="tbl-wrap"><table><tbody>${ss.map(s=>scadRow(s,{compact:true,noEl:true})).join('')}</tbody></table></div>`:'<div class="muted">Nessuna scadenza aperta.</div>'}
+    </div>
+    ${done.length?`<div class="sect"><h4>Storico interventi</h4><table><tbody>${done.slice(0,15).map(s=>`<tr><td class="mono">${fmtD(s.completataIl)}</td><td>${esc(s.tipo)}</td><td class="muted">scad. ${fmtD(s.data)}</td><td class="mono">${money(s.costoEffettivo??s.costo)}</td><td class="note-cell">${esc(s.noteCompletamento||'')}</td></tr>`).join('')}</tbody></table></div>`:''}
+  `, [
+    {label:'🗑 Elimina elemento', cls:'danger', left:true, fn:()=>delElemento(id)},
+    {label:'Vedi in elenco', fn:()=>{closeModal(); ui.f={q:'',cat:'',stato:'attive',el:id}; go('scadenze');}},
+    {label:'✎ Modifica', cls:'primary', fn:()=>formElemento(id)},
+  ], true);
+}
+
+function formElemento(id, presetCat){
+  const e = id ? JSON.parse(JSON.stringify(elem(id))) : {id:null, categoriaId: presetCat || db.categorie[0]?.id, nome:'', campi:{}, responsabile:'', note:'', attivo:true};
+  if(!db.categorie.length){ toast('Crea prima una categoria', true); return; }
+  const isNew = !id;
+  const draw = () => {
+    const c = cat(e.categoriaId) || db.categorie[0];
+    const extra = Object.keys(e.campi).filter(k=>!c.campi.includes(k) && e.campi[k]);
+    return `<div class="form">
+      <div class="field"><label>Categoria</label><select id="fe_cat">${db.categorie.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.icona)} ${esc(x.nome)}</option>`).join('')}</select></div>
+      <div class="field"><label>Nome / descrizione *</label><input type="text" id="fe_nome" value="${esc(e.nome)}" placeholder="es. Fiat Panda, DJI Mini 4, Mario Rossi…"></div>
+      ${[...c.campi, ...extra].map((k,i)=>`<div class="field"><label>${esc(k)}</label><input type="text" data-campo="${esc(k)}" value="${esc(e.campi[k]||'')}"></div>`).join('')}
+      <div class="field"><label>Responsabile / referente</label><input type="text" id="fe_resp" value="${esc(e.responsabile||'')}" list="dl_resp"></div>
+      <div class="field" style="justify-content:flex-end"><label class="chk"><input type="checkbox" id="fe_attivo" ${e.attivo!==false?'checked':''}> Attivo (deseleziona se venduto / dismesso / non più in forza)</label></div>
+      <div class="field full"><label>Note</label><textarea id="fe_note">${esc(e.note||'')}</textarea></div>
+    </div>
+    <datalist id="dl_resp">${[...new Set(db.elementi.map(x=>x.responsabile).filter(Boolean))].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
+    ${isNew && c.modelli.length ? `<div class="sect"><h4>Scadenze da creare subito</h4>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Spunta le scadenze che riguardano questo elemento e indica la prossima data. Potrai aggiungerne altre in seguito.</div>
+      ${c.modelli.map((m,i)=>`<div class="tplrow"><input type="checkbox" id="tpl_c_${i}"><label for="tpl_c_${i}">${esc(m.nome)}</label>
+        <input type="date" id="tpl_d_${i}" onchange="document.getElementById('tpl_c_${i}').checked=!!this.value"><span class="m">${ricLabel(m.mesi)}</span></div>`).join('')}
+    </div>`:''}`;
+  };
+  const collect = () => {
+    e.nome = $('#fe_nome').value.trim();
+    e.responsabile = $('#fe_resp').value.trim();
+    e.note = $('#fe_note').value;
+    e.attivo = $('#fe_attivo').checked;
+    document.querySelectorAll('[data-campo]').forEach(i=>{ e.campi[i.dataset.campo] = i.value.trim(); });
+  };
+  const bind = () => {
+    $('#fe_cat').onchange = ev => { collect(); e.categoriaId = ev.target.value; $('#modal .mb').innerHTML = draw(); bind(); };
+    setTimeout(()=>$('#fe_nome').focus(), 30);
+  };
+  openModal(isNew ? 'Nuovo elemento' : 'Modifica elemento', draw(), [
+    {label:'Annulla', fn:closeModal},
+    {label:isNew?'Crea elemento':'Salva', cls:'primary', fn:()=>{
+      collect();
+      if(!e.nome){ toast('Inserisci il nome', true); $('#fe_nome').focus(); return; }
+      Object.keys(e.campi).forEach(k=>{ if(!e.campi[k]) delete e.campi[k]; });
+      if(isNew){
+        const c = cat(e.categoriaId);
+        const toCreate = [];
+        for(let i=0;i<(c?.modelli.length||0);i++){
+          if($('#tpl_c_'+i)?.checked){
+            const d = $('#tpl_d_'+i).value;
+            if(!d){ toast(`Indica la data per "${c.modelli[i].nome}"`, true); $('#tpl_d_'+i).focus(); return; }
+            toCreate.push({m:c.modelli[i], d});
+          }
+        }
+        e.id = uid(); db.elementi.push(e);
+        toCreate.forEach(({m,d})=>db.scadenze.push({id:uid(), elementoId:e.id, tipo:m.nome, data:d, ricorrenzaMesi:Number(m.mesi)||0, preavviso:m.preavviso??'', costo:'', note:'', stato:'aperta'}));
+        toast(`Elemento creato${toCreate.length?` con ${toCreate.length} scadenze`:''}`);
+      } else {
+        Object.assign(elem(id), e); toast('Elemento salvato');
+      }
+      save(); closeModal(); render();
+      if(isNew) detailElemento(e.id);
+    }},
+  ], true);
+  bind();
+}
+function delElemento(id){
+  const e = elem(id); const n = db.scadenze.filter(s=>s.elementoId===id).length;
+  if(!confirm(`Eliminare "${e.nome}" e le sue ${n} scadenze (incluso lo storico)?\n\nSuggerimento: se è stato venduto o dismesso puoi invece togliere la spunta "Attivo" per conservarne lo storico.`)) return;
+  db.elementi = db.elementi.filter(x=>x.id!==id);
+  db.scadenze = db.scadenze.filter(s=>s.elementoId!==id);
+  save(); closeModal(); render(); toast('Elemento eliminato');
+}
+
+/* ---------------- form scadenza ---------------- */
+function formScadenza(id, presetEl){
+  if(!db.elementi.length){ toast('Aggiungi prima un elemento (auto, drone, persona…)', true); formElemento(); return; }
+  const s = id ? {...db.scadenze.find(x=>x.id===id)} : {id:null, elementoId: presetEl || ui.f.el || '', tipo:'', data:'', ricorrenzaMesi:12, preavviso:'', costo:'', note:'', stato:'aperta'};
+  const isNew = !id;
+  const ric = RICORRENZE.some(r=>r[0]===Number(s.ricorrenzaMesi)) ? RICORRENZE : [...RICORRENZE, [Number(s.ricorrenzaMesi), `Ogni ${s.ricorrenzaMesi} mesi`]];
+  const elOptions = db.categorie.map(c=>{
+    const els = db.elementi.filter(e=>e.categoriaId===c.id).sort((a,b)=>a.nome.localeCompare(b.nome));
+    return els.length ? `<optgroup label="${esc(c.icona+' '+c.nome)}">${els.map(e=>`<option value="${e.id}" ${e.id===s.elementoId?'selected':''}>${esc(e.nome)}${e.attivo===false?' (dismesso)':''}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  openModal(isNew ? 'Nuova scadenza' : 'Modifica scadenza', `
+    <div class="form">
+      <div class="field full"><label>Elemento *</label><select id="fs_el"><option value="">— scegli —</option>${elOptions}</select></div>
+      <div class="field full"><label>Tipo di scadenza *</label><input type="text" id="fs_tipo" list="dl_tipi" value="${esc(s.tipo)}" placeholder="scegli dall'elenco o scrivi liberamente">
+        <datalist id="dl_tipi"></datalist><span class="hint">I tipi proposti dipendono dalla categoria dell'elemento (modificabili in "Categorie e modelli").</span></div>
+      <div class="field"><label>Data di scadenza *</label><input type="date" id="fs_data" value="${esc(s.data)}"></div>
+      <div class="field"><label>Ricorrenza (rinnovo)</label><select id="fs_ric">${ric.map(([v,l])=>`<option value="${v}" ${Number(s.ricorrenzaMesi)===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Preavviso (giorni)</label><input type="number" min="0" id="fs_pre" value="${esc(s.preavviso)}" placeholder="predefinito: ${db.settings.preavvisoDefault}"></div>
+      <div class="field"><label>Costo previsto (€)</label><input type="number" step="0.01" min="0" id="fs_costo" value="${esc(s.costo)}"></div>
+      <div class="field full"><label>Responsabile (se diverso da quello dell'elemento)</label><input type="text" id="fs_resp" value="${esc(s.responsabile||'')}"></div>
+      <div class="field full"><label>Note</label><textarea id="fs_note" placeholder="es. officina di riferimento, n. polizza, ente formatore…">${esc(s.note)}</textarea></div>
+    </div>`, [
+    ...(isNew?[]:[{label:'🗑 Elimina', cls:'danger', left:true, fn:()=>delScadenza(id)}]),
+    {label:'Annulla', fn:closeModal},
+    {label:'Salva', cls:'primary', fn:()=>{
+      const v = {
+        elementoId:$('#fs_el').value, tipo:$('#fs_tipo').value.trim(), data:$('#fs_data').value,
+        ricorrenzaMesi:Number($('#fs_ric').value)||0, preavviso:$('#fs_pre').value===''?'':Number($('#fs_pre').value),
+        costo:$('#fs_costo').value===''?'':Number($('#fs_costo').value), responsabile:$('#fs_resp').value.trim(), note:$('#fs_note').value
+      };
+      if(!v.elementoId){ toast('Scegli l\'elemento', true); return; }
+      if(!v.tipo){ toast('Indica il tipo di scadenza', true); $('#fs_tipo').focus(); return; }
+      if(!v.data){ toast('Indica la data', true); $('#fs_data').focus(); return; }
+      if(isNew) db.scadenze.push({id:uid(), stato:'aperta', ...v});
+      else Object.assign(db.scadenze.find(x=>x.id===id), v);
+      save(); closeModal(); render(); toast('Scadenza salvata');
+    }},
+  ]);
+  const fillTipi = () => {
+    const e = elem($('#fs_el').value); const c = e && cat(e.categoriaId);
+    const all = c ? c.modelli : db.categorie.flatMap(x=>x.modelli);
+    $('#dl_tipi').innerHTML = all.map(m=>`<option value="${esc(m.nome)}">`).join('');
+  };
+  fillTipi();
+  $('#fs_el').onchange = fillTipi;
+  $('#fs_tipo').onchange = () => {
+    const e = elem($('#fs_el').value); const c = e && cat(e.categoriaId);
+    const m = (c ? c.modelli : db.categorie.flatMap(x=>x.modelli)).find(m=>m.nome.toLowerCase()===$('#fs_tipo').value.trim().toLowerCase());
+    if(m){
+      const sel = $('#fs_ric');
+      if(![...sel.options].some(o=>Number(o.value)===Number(m.mesi))) sel.insertAdjacentHTML('beforeend', `<option value="${m.mesi}">Ogni ${m.mesi} mesi</option>`);
+      sel.value = String(Number(m.mesi)||0);
+      if(m.preavviso!=='' && m.preavviso!=null) $('#fs_pre').value = m.preavviso;
+    }
+  };
+  setTimeout(()=>(s.elementoId?$('#fs_tipo'):$('#fs_el')).focus(), 30);
+}
+function delScadenza(id){
+  const s = db.scadenze.find(x=>x.id===id);
+  if(!confirm(`Eliminare definitivamente la scadenza "${s.tipo}" del ${fmtD(s.data)}?`)) return;
+  db.scadenze = db.scadenze.filter(x=>x.id!==id);
+  save(); closeModal(); render(); toast('Scadenza eliminata');
+}
+
+/* ---------------- completa / rinnova ---------------- */
+function formCompleta(id){
+  const s = db.scadenze.find(x=>x.id===id); const e = elem(s.elementoId)||{nome:''};
+  const mesi = Number(s.ricorrenzaMesi)||0;
+  const base = s.data;
+  openModal('Segna come fatto', `
+    <div style="margin-bottom:14px"><b>${esc(s.tipo)}</b> — ${esc(e.nome)}<div class="muted">Scadenza del ${fmtD(s.data)}</div></div>
+    <div class="form">
+      <div class="field"><label>Data in cui è stato fatto</label><input type="date" id="fc_data" value="${todayISO()}"></div>
+      <div class="field"><label>Costo effettivo (€)</label><input type="number" step="0.01" min="0" id="fc_costo" value="${esc(s.costo)}"></div>
+      <div class="field full"><label>Note (es. n. ricevuta, officina, ente…)</label><textarea id="fc_note"></textarea></div>
+    </div>
+    <div class="sect">
+      <label class="chk" style="color:var(--text)"><input type="checkbox" id="fc_next" ${mesi?'checked':''}> Crea la prossima scadenza</label>
+      <div class="form" style="margin-top:10px">
+        <div class="field"><label>Calcola da</label><select id="fc_base">
+          <option value="scad">data di scadenza (${fmtD(base)})</option><option value="fatto">data in cui è stato fatto</option></select></div>
+        <div class="field"><label>Ripeti dopo (mesi)</label><input type="number" min="0" id="fc_mesi" value="${mesi||12}"></div>
+        <div class="field"><label>Prossima scadenza</label><input type="date" id="fc_nextdata"></div>
+      </div>
+    </div>`, [
+    {label:'Annulla', fn:closeModal},
+    {label:'✔ Conferma', cls:'primary', fn:()=>{
+      const fatto = $('#fc_data').value || todayISO();
+      s.stato = 'completata'; s.completataIl = fatto;
+      s.costoEffettivo = $('#fc_costo').value===''?'':Number($('#fc_costo').value);
+      s.noteCompletamento = $('#fc_note').value;
+      let msg = 'Scadenza completata';
+      if($('#fc_next').checked){
+        const nd = $('#fc_nextdata').value;
+        if(!nd){ toast('Indica la data della prossima scadenza', true); s.stato='aperta'; delete s.completataIl; return; }
+        db.scadenze.push({id:uid(), elementoId:s.elementoId, tipo:s.tipo, data:nd, ricorrenzaMesi:Number($('#fc_mesi').value)||0,
+          preavviso:s.preavviso, costo:s.costo, responsabile:s.responsabile||'', note:s.note, stato:'aperta'});
+        msg = `Fatto ✔ — prossima scadenza il ${fmtD(nd)}`;
+      }
+      save(); closeModal(); render(); toast(msg);
+    }},
+  ]);
+  const calc = () => {
+    const from = $('#fc_base').value==='fatto' ? ($('#fc_data').value||todayISO()) : base;
+    $('#fc_nextdata').value = addMonths(from, Number($('#fc_mesi').value)||0);
+  };
+  ['#fc_base','#fc_mesi','#fc_data'].forEach(s=>$(s).addEventListener('input', calc));
+  $('#fc_base').addEventListener('change', calc);
+  calc();
+}
+
+/* ---------------- CALENDARIO ---------------- */
+function viewCalendario(){
+  if(!ui.cal){ const t=new Date(); ui.cal={y:t.getFullYear(), m:t.getMonth()}; }
+  const {y,m} = ui.cal;
+  const first = new Date(y,m,1); const start = new Date(first); start.setDate(1 - ((first.getDay()+6)%7));
+  const today = todayISO();
+  const byDay = {};
+  db.scadenze.forEach(s=>{ (byDay[s.data] ||= []).push(s); });
+  let cells = '';
+  for(let i=0;i<42;i++){
+    const d = new Date(start); d.setDate(start.getDate()+i); const iso = isoDate(d);
+    const list = (byDay[iso]||[]).sort((a,b)=>STATI[statoOf(a)].ord-STATI[statoOf(b)].ord);
+    cells += `<div class="day ${d.getMonth()!==m?'other':''} ${iso===today?'today':''}"><div class="dn">${d.getDate()}</div>
+      ${list.map(s=>{const e=elem(s.elementoId)||{nome:'?'}; const st=statoOf(s);
+        return `<div class="chip ${st}" title="${esc(e.nome+' — '+s.tipo)}" onclick="${s.stato==='completata'?`formScadenza('${s.id}')`:`formCompleta('${s.id}')`}">${esc(e.nome)} · ${esc(s.tipo)}</div>`;}).join('')}</div>`;
+    if(i>=34 && d.getMonth()!==m && (i+1)%7===0) break;
+  }
+  const monthName = first.toLocaleDateString('it-IT',{month:'long', year:'numeric'});
+  const monthList = sortByDate(db.scadenze.filter(s=>s.stato!=='completata' && s.data && s.data.startsWith(`${y}-${pad(m+1)}`)));
+  const tot = monthList.reduce((a,s)=>a+(Number(s.costo)||0),0);
+  return `
+  <div class="cal-head">
+    <button class="btn" onclick="calMove(-1)">◀</button><h2>${monthName}</h2><button class="btn" onclick="calMove(1)">▶</button>
+    <button class="btn ghost" onclick="ui.cal=null;render()">Oggi</button>
+    <span style="flex:1"></span><span class="muted">${monthList.length} scadenze nel mese · ${money(tot)||'€ 0,00'}</span>
+  </div>
+  <div class="cal">${['LUN','MAR','MER','GIO','VEN','SAB','DOM'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
+  <div class="muted" style="font-size:12px;margin-top:8px">Clic su una scadenza per segnarla come fatta.</div>`;
+}
+function calMove(n){ const c = ui.cal; const d = new Date(c.y, c.m+n, 1); ui.cal = {y:d.getFullYear(), m:d.getMonth()}; render(); }
+
+/* ---------------- STORICO ---------------- */
+function viewStorico(){
+  const q = ui.storico.q.trim().toLowerCase();
+  let list = db.scadenze.filter(s=>s.stato==='completata');
+  if(q) list = list.filter(s=>{const e=elem(s.elementoId)||{campi:{}}; return [s.tipo,s.noteCompletamento,s.note,e.nome,...Object.values(e.campi||{})].join(' ').toLowerCase().includes(q);});
+  list.sort((a,b)=>(b.completataIl||'').localeCompare(a.completataIl||''));
+  const tot = list.reduce((a,s)=>a+(Number(s.costoEffettivo ?? s.costo)||0),0);
+  return `
+  <div class="toolbar">
+    <input type="search" placeholder="🔍 Cerca nello storico…" value="${esc(ui.storico.q)}" oninput="ui.storico.q=this.value;clearTimeout(window._st);window._st=setTimeout(()=>{render();const i=document.querySelector('.toolbar input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},200)" style="min-width:260px">
+    <span class="sp"></span><span class="muted">${list.length} interventi · totale ${money(tot)||'€ 0,00'}</span>
+  </div>
+  <div class="panel"><div class="tbl-wrap">${list.length?`<table><thead><tr><th>Fatto il</th><th>Elemento</th><th>Scadenza</th><th>Era in scadenza il</th><th>Costo</th><th>Note</th><th></th></tr></thead><tbody>
+    ${list.map(s=>{const e=elem(s.elementoId)||{nome:'(eliminato)'}; const c=cat(e.categoriaId)||{icona:'📦'};
+      return `<tr><td class="mono">${fmtD(s.completataIl)}</td><td><div class="cell-el"><span class="cat-ico">${esc(c.icona)}</span><span class="el-name">${esc(e.nome)}</span></div></td>
+      <td>${esc(s.tipo)}</td><td class="mono muted">${fmtD(s.data)}${s.completataIl>s.data?` <span class="days scaduta">(in ritardo)</span>`:''}</td>
+      <td class="mono">${money(s.costoEffettivo ?? s.costo)}</td><td class="note-cell" title="${esc(s.noteCompletamento||'')}">${esc(s.noteCompletamento||'')}</td>
+      <td class="acts"><button class="btn sm ghost" onclick="riapri('${s.id}')" title="Riporta tra le scadenze aperte">↺ Riapri</button>
+      <button class="btn sm ghost" onclick="delScadenza('${s.id}')">🗑</button></td></tr>`;}).join('')}
+    </tbody></table>`:'<div class="empty">Ancora nessuna scadenza completata. Quando premi "✔ Fatto" su una scadenza, la trovi qui.</div>'}</div></div>`;
+}
+function riapri(id){
+  const s = db.scadenze.find(x=>x.id===id);
+  if(!confirm('Riportare questa scadenza tra quelle aperte?\n(Se era stata creata la scadenza successiva, eliminala a mano se non serve.)')) return;
+  s.stato='aperta'; delete s.completataIl; save(); render(); toast('Scadenza riaperta');
+}
+
+/* ---------------- CATEGORIE ---------------- */
+function viewCategorie(){
+  return `
+  <div class="toolbar"><span class="muted">Le categorie definiscono i campi delle schede e i tipi di scadenza proposti. Puoi modificarle liberamente.</span>
+    <span class="sp"></span><button class="btn" onclick="restoreCats()">Ripristina categorie mancanti</button>
+    <button class="btn primary" onclick="formCategoria()">＋ Nuova categoria</button></div>
+  <div class="catgrid" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr))">
+  ${db.categorie.map(c=>{const n=db.elementi.filter(e=>e.categoriaId===c.id).length; return `<div class="panel" style="margin:0">
+    <div class="ph"><span class="cat-ico">${esc(c.icona)}</span><b>${esc(c.nome)}</b><span class="sp"></span><span class="muted" style="font-size:12px">${n} elementi</span>
+      <button class="btn sm" onclick="formCategoria('${c.id}')">✎ Modifica</button></div>
+    <div class="pb" style="font-size:13px">
+      <div class="muted" style="font:700 11px var(--mono);letter-spacing:.08em;margin-bottom:4px">CAMPI SCHEDA</div>
+      <div style="margin-bottom:10px">${c.campi.map(esc).join(' · ')||'<span class="muted">—</span>'}</div>
+      <div class="muted" style="font:700 11px var(--mono);letter-spacing:.08em;margin-bottom:4px">SCADENZE TIPICHE</div>
+      ${c.modelli.map(m=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span>${esc(m.nome)}</span><span class="muted mono" style="font-size:12px;white-space:nowrap">${ricLabel(m.mesi)}</span></div>`).join('')||'<span class="muted">—</span>'}
+    </div></div>`;}).join('')}
+  </div>`;
+}
+function formCategoria(id){
+  const c = id ? JSON.parse(JSON.stringify(cat(id))) : {id:null, nome:'', icona:'📦', campi:[], modelli:[]};
+  const isNew = !id;
+  const ICONS = ['🚗','🚚','🏍','🛸','💻','🖨','📱','💿','👷','🎓','🏢','🔥','⚡','📄','🔧','🩺','🛡','📦','🔑','🚜'];
+  const mrow = (m={nome:'',mesi:12,preavviso:30}) => `<div class="mrow"><input type="text" class="m_nome" value="${esc(m.nome)}" placeholder="es. Assicurazione">
+    <input type="number" class="m_mesi" min="0" value="${esc(m.mesi)}" title="0 = una tantum"><input type="number" class="m_pre" min="0" value="${esc(m.preavviso)}">
+    <button class="btn sm ghost" onclick="this.parentElement.remove()" title="Rimuovi">✕</button></div>`;
+  openModal(isNew?'Nuova categoria':'Modifica categoria', `
+    <div class="form">
+      <div class="field"><label>Nome categoria *</label><input type="text" id="fk_nome" value="${esc(c.nome)}"></div>
+      <div class="field"><label>Icona</label><input type="text" id="fk_ico" value="${esc(c.icona)}" maxlength="4" style="width:80px">
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${ICONS.map(i=>`<button class="btn sm ghost" onclick="document.getElementById('fk_ico').value='${i}'">${i}</button>`).join('')}</div></div>
+      <div class="field full"><label>Campi della scheda (uno per riga)</label><textarea id="fk_campi" style="min-height:100px" placeholder="Targa&#10;Marca e modello">${esc(c.campi.join('\n'))}</textarea></div>
+    </div>
+    <div class="sect"><h4>Tipi di scadenza proposti</h4>
+      <div class="tpl-head"><span>Nome</span><span>Ogni (mesi)</span><span>Preavviso gg</span><span></span></div>
+      <div id="fk_mod">${c.modelli.map(mrow).join('')}</div>
+      <button class="btn sm" id="fk_add">＋ Aggiungi tipo</button>
+      <div class="muted" style="font-size:12px;margin-top:8px">Mesi = 0 significa scadenza una tantum (senza rinnovo automatico).</div>
+    </div>`, [
+    ...(isNew?[]:[{label:'🗑 Elimina categoria', cls:'danger', left:true, fn:()=>{
+      if(db.elementi.some(e=>e.categoriaId===id)){ toast('Impossibile: ci sono elementi in questa categoria', true); return; }
+      if(!confirm('Eliminare la categoria?')) return;
+      db.categorie = db.categorie.filter(x=>x.id!==id); save(); closeModal(); render(); }}]),
+    {label:'Annulla', fn:closeModal},
+    {label:'Salva', cls:'primary', fn:()=>{
+      const nome = $('#fk_nome').value.trim(); if(!nome){ toast('Inserisci il nome', true); return; }
+      const v = {nome, icona:$('#fk_ico').value.trim()||'📦',
+        campi:$('#fk_campi').value.split('\n').map(x=>x.trim()).filter(Boolean),
+        modelli:[...document.querySelectorAll('#fk_mod .mrow')].map(r=>({nome:r.querySelector('.m_nome').value.trim(),
+          mesi:Number(r.querySelector('.m_mesi').value)||0, preavviso:r.querySelector('.m_pre').value===''?'':Number(r.querySelector('.m_pre').value)})).filter(m=>m.nome)};
+      if(isNew) db.categorie.push({id:uid(), ...v}); else Object.assign(cat(id), v);
+      save(); closeModal(); render(); toast('Categoria salvata');
+    }},
+  ], true);
+  $('#fk_add').onclick = () => { $('#fk_mod').insertAdjacentHTML('beforeend', mrow()); $('#fk_mod .mrow:last-child .m_nome').focus(); };
+}
+function restoreCats(){
+  const def = defaultDB().categorie; let n=0;
+  def.forEach(d=>{ if(!cat(d.id)){ db.categorie.push(d); n++; } });
+  if(n){ save(); render(); } toast(n ? `${n} categorie ripristinate` : 'Tutte le categorie predefinite sono già presenti');
+}
+
+/* ---------------- IMPOSTAZIONI ---------------- */
+function viewImpostazioni(){
+  return `<div class="settings-grid">
+    <div class="panel"><div class="ph"><h2>Generale</h2></div><div class="pb"><div class="form" style="grid-template-columns:1fr">
+      <div class="field"><label>Nome ufficio / azienda</label><input type="text" value="${esc(db.settings.nomeUfficio)}" onchange="db.settings.nomeUfficio=this.value.trim();save();renderNav()"></div>
+      <div class="field"><label>Preavviso predefinito (giorni)</label><input type="number" min="0" value="${esc(db.settings.preavvisoDefault)}" onchange="db.settings.preavvisoDefault=Number(this.value)||30;save();renderNav()">
+        <span class="hint">Usato per le scadenze senza un preavviso specifico. Sotto i 7 giorni una scadenza diventa "URGENTE".</span></div>
+    </div></div></div>
+    <div class="panel"><div class="ph"><h2>Avvio automatico</h2></div><div class="pb">
+      <label class="chk" style="color:var(--text)"><input type="checkbox" id="autostart" onchange="toggleAutostart(this.checked)" disabled> Avvia con Windows</label>
+      <p class="muted" style="font-size:13px">All'accensione del PC il programma controlla le scadenze e si apre <b>solo se c'è qualcosa di scaduto o in preavviso</b>. Altrimenti resta chiuso.</p>
+      <div id="autostartMsg" class="muted" style="font-size:12px"></div>
+    </div></div>
+    <div class="panel"><div class="ph"><h2>Dati e backup</h2></div><div class="pb">
+      <div class="field"><label>File dati</label><div class="path" id="dataPath">…</div></div>
+      <p class="muted" style="font-size:13px">I dati sono salvati automaticamente ad ogni modifica. Ogni giorno viene conservata una copia nella cartella <span class="mono">backup</span> (ultimi 60 giorni).
+      Per usarlo su più PC puoi mettere il programma in una cartella condivisa (un utente alla volta).</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn" onclick="api('/api/apricartella',{method:'POST'})">📂 Apri cartella dati</button>
+        <button class="btn" onclick="exportJSON()">⇩ Esporta backup (.json)</button>
+        <button class="btn" onclick="document.getElementById('fileImport').click()">⇧ Ripristina da backup</button>
+        <button class="btn" onclick="exportCSV(true)">⇩ Esporta tutto in Excel (CSV)</button>
+      </div>
+    </div></div>
+    <div class="panel"><div class="ph"><h2>Programma</h2></div><div class="pb">
+      <p class="muted" style="font-size:13px">CONTROLLO_SISTEM · Gestione scadenze — versione <span id="ver">…</span><br>
+      Il programma si chiude da solo quando chiudi questa finestra.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn danger" onclick="quitApp()">⏻ Chiudi programma</button>
+        <button class="btn danger" onclick="resetAll()">Cancella tutti i dati</button>
+      </div>
+    </div></div>
+  </div>`;
+}
+async function loadInfo(){
+  try{
+    info = await (await api('/api/info')).json();
+    if(ui.view!=='impostazioni') return;
+    $('#dataPath').textContent = info.dataPath; $('#ver').textContent = info.version;
+    const a = $('#autostart'); a.checked = !!info.autostart; a.disabled = !info.windows;
+    if(!info.windows) $('#autostartMsg').textContent = 'Disponibile solo su Windows.';
+  }catch(e){}
+}
+async function toggleAutostart(on){
+  try{
+    const r = await (await api('/api/autostart',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({on})})).json();
+    $('#autostart').checked = r.autostart;
+    toast(r.autostart ? 'Avvio automatico attivato' : 'Avvio automatico disattivato');
+  }catch(e){ toast('Errore: '+e.message, true); $('#autostart').checked = !on; }
+}
+function download(name, content, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 500);
+}
+function exportJSON(){ download(`scadenze_backup_${todayISO()}.json`, JSON.stringify(db,null,1), 'application/json'); }
+function exportCSV(all){
+  const list = all ? sortByDate(db.scadenze) : filteredScadenze();
+  const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  const rows = [['Categoria','Elemento','Dettaglio','Tipo scadenza','Data scadenza','Giorni','Stato','Ricorrenza','Preavviso gg','Costo €','Responsabile','Note','Completata il','Note completamento']];
+  list.forEach(s=>{
+    const e = elem(s.elementoId)||{nome:'',campi:{}}; const c = cat(e.categoriaId)||{nome:''}; const st = statoOf(s);
+    rows.push([c.nome, e.nome, firstField(e), s.tipo, fmtD(s.data), st==='done'?'':daysTo(s.data), STATI[st].label, ricLabel(s.ricorrenzaMesi),
+      preavvisoOf(s), s.costo===''||s.costo==null?'':String(s.costo).replace('.',','), s.responsabile||e.responsabile||'', s.note||'',
+      s.completataIl?fmtD(s.completataIl):'', s.noteCompletamento||'']);
+  });
+  download(`scadenze_${todayISO()}.csv`, '﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+}
+$('#fileImport').addEventListener('change', async ev=>{
+  const f = ev.target.files[0]; ev.target.value=''; if(!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if(!d || !Array.isArray(d.scadenze) || !Array.isArray(d.elementi)) throw new Error('il file non è un backup di questo programma');
+    if(!confirm(`Ripristinare il backup "${f.name}"?\n${d.elementi.length} elementi, ${d.scadenze.length} scadenze.\n\nI dati attuali verranno sostituiti.`)) return;
+    db = normalize(d); save(); render(); toast('Backup ripristinato');
+  }catch(e){ toast('Impossibile leggere il file: '+e.message, true); }
+});
+async function quitApp(){
+  if(!confirm('Chiudere il programma?')) return;
+  await doSave();
+  try{ await fetch('/api/quit',{method:'POST'}); }catch(e){}
+  document.body.innerHTML = '<div class="welcome" style="padding-top:20vh"><h2>Programma chiuso</h2><p>Puoi chiudere questa finestra.</p></div>';
+  setTimeout(()=>window.close(), 400);
+}
+function resetAll(){
+  if(!confirm('ATTENZIONE: cancellare TUTTI gli elementi e le scadenze?\n(Resta comunque il backup giornaliero nella cartella "backup".)')) return;
+  if(prompt('Per confermare scrivi CANCELLA')!=='CANCELLA') return;
+  db = defaultDB(); save(); go('cruscotto'); toast('Dati cancellati');
+}
+
+/* ---------------- modale ---------------- */
+function openModal(title, body, buttons=[], wide=false){
+  const m = $('#modal'); m.className = 'modal' + (wide?' wide':'');
+  m.innerHTML = `<div class="mh"><h3>${esc(title)}</h3><button class="btn sm ghost" onclick="closeModal()">✕</button></div>
+    <div class="mb">${body}</div><div class="mf"></div>`;
+  const mf = m.querySelector('.mf');
+  const left = buttons.filter(b=>b.left), right = buttons.filter(b=>!b.left);
+  [...left, null, ...right].forEach(b=>{
+    if(!b){ const s=document.createElement('span'); s.className='sp'; mf.appendChild(s); return; }
+    const el = document.createElement('button'); el.className = 'btn ' + (b.cls||''); el.textContent = b.label; el.onclick = b.fn; mf.appendChild(el);
+  });
+  $('#overlay').classList.add('show');
+}
+function closeModal(){ $('#overlay').classList.remove('show'); $('#modal').innerHTML=''; }
+$('#overlay').addEventListener('mousedown', e=>{ if(e.target.id==='overlay') closeModal(); });
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && $('#overlay').classList.contains('show')) closeModal();
+  if(e.key==='Enter' && e.ctrlKey && $('#overlay').classList.contains('show')) $('#modal .mf .btn.primary')?.click();
+});
+
+/* ---------------- orologio ---------------- */
+function tick(){
+  const d = new Date();
+  $('#clock').textContent = d.toLocaleDateString('it-IT',{weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'}) + ' ' + pad(d.getHours())+':'+pad(d.getMinutes());
+  if(tick.day && tick.day!==d.getDate()) render();  // cambio giorno: ricalcola gli stati
+  tick.day = d.getDate();
+}
+
+/* ---------------- avvio ---------------- */
+(async function init(){
+  try{
+    const d = await (await api('/api/data')).json();
+    db = d ? normalize(d) : defaultDB();
+    if(!d) await doSave();
+  }catch(e){
+    $('#view').innerHTML = `<div class="panel"><div class="empty">Impossibile caricare i dati: ${esc(e.message)}</div></div>`;
+    return;
+  }
+  tick(); setInterval(tick, 15000);
+  ping();
+  render();
+})();
+</script>
+</body>
+</html>

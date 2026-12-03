@@ -1,0 +1,24 @@
+CONTROLLO_SISTEM - Gestione scadenze ufficio
+============================================
+
+AVVIO
+- Copia ControlloScadenze.exe in una cartella (es. Documenti\Scadenze) e fai doppio clic.
+- Si apre una finestra con il programma. Chiudendo la finestra il programma si chiude.
+- I dati vengono salvati in "scadenze_dati.json" nella stessa cartella dell'exe.
+  Ogni giorno viene salvata una copia nella sottocartella "backup" (ultimi 60 giorni).
+- Se Windows mostra "Windows ha protetto il PC": clic su "Ulteriori informazioni" > "Esegui comunque"
+  (succede perche' il programma non e' firmato digitalmente).
+
+COME SI USA
+1. Elementi: aggiungi auto, droni, PC, software, dipendenti, sede, contratti...
+   Alla creazione il programma propone le scadenze tipiche della categoria: spunta e metti la data.
+2. Cruscotto: vedi subito cosa e' SCADUTO (rosso), URGENTE entro 7 gg (arancio),
+   IN SCADENZA nel periodo di preavviso (giallo), REGOLARE (verde).
+3. Quando hai fatto una cosa (pagato il bollo, fatto il corso...) premi "Fatto":
+   viene archiviata nello Storico e creata automaticamente la scadenza successiva.
+4. Categorie e modelli: puoi cambiare/aggiungere categorie, campi e tipi di scadenza.
+5. Impostazioni: avvio automatico con Windows (si apre solo se c'e' qualcosa da fare),
+   backup/ripristino, esportazione per Excel.
+
+NOTA: le periodicita' proposte (es. corsi sicurezza, revisioni) sono indicative:
+verificale con il tuo consulente/RSPP e modificale se necessario.
