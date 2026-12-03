@@ -1,24 +1,46 @@
-CONTROLLO_SISTEM - Gestione scadenze ufficio
-============================================
+CONTROLLO_SISTEM - Gestione scadenze ufficio  (versione 1.1 - multi PC)
+=====================================================================
 
-AVVIO
-- Copia ControlloScadenze.exe in una cartella (es. Documenti\Scadenze) e fai doppio clic.
-- Si apre una finestra con il programma. Chiudendo la finestra il programma si chiude.
-- I dati vengono salvati in "scadenze_dati.json" nella stessa cartella dell'exe.
-  Ogni giorno viene salvata una copia nella sottocartella "backup" (ultimi 60 giorni).
-- Se Windows mostra "Windows ha protetto il PC": clic su "Ulteriori informazioni" > "Esegui comunque"
-  (succede perche' il programma non e' firmato digitalmente).
+INSTALLAZIONE SUL SERVER (una volta sola)
+1. Copia la cartella "ControlloScadenze" in una cartella condivisa del server,
+   ad esempio  \\SERVER\Scadenze\ControlloScadenze
+2. Dai a tutti gli utenti che devono usarlo il permesso di LETTURA e SCRITTURA
+   sulla cartella (serve per salvare i dati nella sottocartella "dati").
+
+INSTALLAZIONE SU OGNI PC
+1. Da ogni PC apri la cartella condivisa sul server.
+2. Fai doppio clic su "Installa su questo PC.bat":
+   crea sul desktop il collegamento "Controllo Scadenze".
+3. Apri il programma dal collegamento. Tutti i PC usano lo stesso programma
+   e gli stessi dati (cartella "dati" sul server).
+   - Se Windows mostra "Windows ha protetto il PC": "Ulteriori informazioni" > "Esegui comunque".
+   - Se compare "Avviso di sicurezza - Apri file" ad ogni avvio: in Opzioni Internet >
+     Sicurezza > Intranet locale > Siti > Avanzate aggiungi  file://SERVER  (nome del server).
+
+COME FUNZIONA IN RETE
+- Piu' persone possono lavorare contemporaneamente: ogni modifica viene salvata subito
+  nel file comune e gli altri PC la vedono entro pochi secondi.
+- In alto a destra: "Collegati" mostra chi sta usando il programma in quel momento.
+- Se due persone modificano la STESSA scheda nello stesso istante, resta l'ultima salvata.
+- Ogni giorno viene salvata una copia dei dati in  dati\backup  (ultimi 60 giorni).
+
+PALLINI IN ALTO A DESTRA
+- Pallino ROSSO con numero: scadenze gia' passate. Clic per vederle.
+- Pallino GIALLO con numero: scadenze entro 30 giorni. Clic per vederle.
+  Dall'elenco puoi segnare subito "Fatto" oppure modificare la scadenza.
+
+IN ALTERNATIVA (programma installato su ogni PC)
+Puoi anche copiare ControlloScadenze.exe sul singolo PC e, dal programma,
+in Impostazioni > "Cartella dati condivisa" indicare  \\SERVER\Scadenze\ControlloScadenze\dati
+(meglio il percorso completo \\SERVER\... invece della lettera di unita').
 
 COME SI USA
 1. Elementi: aggiungi auto, droni, PC, software, dipendenti, sede, contratti...
-   Alla creazione il programma propone le scadenze tipiche della categoria: spunta e metti la data.
-2. Cruscotto: vedi subito cosa e' SCADUTO (rosso), URGENTE entro 7 gg (arancio),
-   IN SCADENZA nel periodo di preavviso (giallo), REGOLARE (verde).
-3. Quando hai fatto una cosa (pagato il bollo, fatto il corso...) premi "Fatto":
-   viene archiviata nello Storico e creata automaticamente la scadenza successiva.
+   Alla creazione il programma propone le scadenze tipiche: spunta e metti la data.
+2. Cruscotto: SCADUTO (rosso), URGENTE entro 7 gg (arancio), IN SCADENZA (giallo), REGOLARE (verde).
+3. Quando hai fatto una cosa premi "Fatto": va nello Storico e viene creata la scadenza successiva.
 4. Categorie e modelli: puoi cambiare/aggiungere categorie, campi e tipi di scadenza.
-5. Impostazioni: avvio automatico con Windows (si apre solo se c'e' qualcosa da fare),
-   backup/ripristino, esportazione per Excel.
+5. Impostazioni: avvio automatico con Windows (per ogni PC), backup, esportazione Excel.
 
-NOTA: le periodicita' proposte (es. corsi sicurezza, revisioni) sono indicative:
+NOTA: le periodicita' proposte (corsi sicurezza, revisioni...) sono indicative:
 verificale con il tuo consulente/RSPP e modificale se necessario.

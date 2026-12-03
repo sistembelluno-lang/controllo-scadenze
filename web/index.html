@@ -39,6 +39,26 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#0d173
 .hstatus{margin-left:auto;display:flex;gap:14px;align-items:center;font:12px var(--mono);color:var(--muted)}
 .hstatus .pill{display:flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg2)}
 #clock{color:var(--text)}
+.alertbtn{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--bg2);cursor:pointer;font:700 15px var(--mono);color:var(--text)}
+.alertbtn .led{width:13px;height:13px}
+.alertbtn.red.on{border-color:var(--red);background:var(--redbg);color:#fecaca}
+.alertbtn.yel.on{border-color:var(--amber);background:var(--amberbg);color:#fef08a}
+.alertbtn:hover{border-color:var(--accent)}
+.alertbtn.sel{box-shadow:0 0 0 3px var(--accentbg)}
+.pop{position:fixed;top:60px;right:16px;width:min(560px,calc(100vw - 32px));max-height:72vh;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.6);z-index:40}
+.pop.show{display:flex}
+.pop .tabs{display:flex;border-bottom:1px solid var(--line)}
+.pop .tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:12px;cursor:pointer;color:var(--muted);font:700 12px var(--mono);letter-spacing:.06em;display:flex;gap:8px;align-items:center;justify-content:center;text-transform:uppercase}
+.pop .tabs button.act.red{color:#fca5a5;border-bottom-color:var(--red)}
+.pop .tabs button.act.yel{color:#fde047;border-bottom-color:var(--amber)}
+.pop .list{overflow-y:auto;padding:6px}
+.pop .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px}
+.pop .it:hover{background:var(--panel2)}
+.pop .it .tx{flex:1;min-width:0}
+.pop .it .tx b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .it .tx span{color:var(--muted);font-size:12px}
+.pop .it .dt{text-align:right;font:12px var(--mono);white-space:nowrap}
+.pop .foot{border-top:1px solid var(--line);padding:8px 12px;display:flex;justify-content:space-between;align-items:center}
 .led{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none;background:var(--gray)}
 .led.scaduta{background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.2s infinite}
 .led.urgente{background:var(--orange);box-shadow:0 0 8px var(--orange)}
@@ -229,7 +249,9 @@ td.acts{white-space:nowrap;text-align:right}
     </div>
   </div>
   <div class="hstatus">
-    <div class="pill" id="hdrSummary"><span class="led ok"></span> —</div>
+    <button class="alertbtn red" id="btnRed" onclick="togglePop('red',event)" title="Scadenze già passate"><span class="led"></span><span id="nRed">0</span></button>
+    <button class="alertbtn yel" id="btnYel" onclick="togglePop('yel',event)" title="Scadenze entro 30 giorni"><span class="led"></span><span id="nYel">0</span></button>
+    <div class="pill" id="usersPill" title="Utenti collegati">👥 1</div>
     <div class="pill" id="saveState"><span class="led ok"></span> Salvato</div>
     <div class="pill" id="clock">--</div>
   </div>
@@ -240,6 +262,7 @@ td.acts{white-space:nowrap;text-align:right}
   <div id="printHeader"></div>
   <div id="view"></div>
 </main>
+<div class="pop" id="pop" onclick="event.stopPropagation()"></div>
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
@@ -374,7 +397,39 @@ async function api(path, opts={}){
   if(!r.ok) throw new Error((await r.text()) || r.statusText);
   return r;
 }
-let saveTimer = null, saving = false, pendingSave = false;
+/* ---- sincronizzazione multi-PC ----
+   Il programma invia al file comune solo le modifiche (record aggiunti, modificati, eliminati);
+   ogni 8 secondi controlla se altri PC hanno modificato i dati e li ricarica. */
+let snap = {settings:'', categorie:{}, elementi:{}, scadenze:{}};
+let saveTimer = null, saving = false, pendingSave = false, replaceNext = false;
+const COLLS = ['categorie','elementi','scadenze'];
+const mapOf = l => Object.fromEntries(l.map(r=>[r.id, JSON.stringify(r)]));
+function takeSnap(){ snap = {settings: JSON.stringify(db.settings)}; COLLS.forEach(c=>snap[c]=mapOf(db[c])); }
+function computeOps(){
+  if(replaceNext) return [{op:'replace', db}];
+  const ops = [];
+  if(JSON.stringify(db.settings)!==snap.settings) ops.push({op:'settings', rec:db.settings});
+  for(const c of COLLS){
+    const old = snap[c]; const seen = new Set();
+    db[c].forEach(r=>{ seen.add(r.id); if(old[r.id]!==JSON.stringify(r)) ops.push({op:'put', coll:c, rec:r}); });
+    Object.keys(old).forEach(id=>{ if(!seen.has(id)) ops.push({op:'del', coll:c, id}); });
+  }
+  return ops;
+}
+function applyOps(d, ops){
+  for(const o of ops){
+    if(o.op==='settings') Object.assign(d.settings, o.rec);
+    else if(o.op==='put'){ const l=d[o.coll]; const i=l.findIndex(r=>r.id===o.rec.id); if(i>=0) l[i]=o.rec; else l.push(o.rec); }
+    else if(o.op==='del') d[o.coll] = d[o.coll].filter(r=>r.id!==o.id);
+  }
+}
+/* adotta i dati arrivati dal file comune, mantenendo le modifiche locali non ancora inviate */
+function adopt(nd, sent=[]){
+  const sentSet = new Set(sent.map(o=>JSON.stringify(o)));
+  const extra = computeOps().filter(o=>o.op!=='replace' && !sentSet.has(JSON.stringify(o)));
+  db = normalize(nd); takeSnap(); applyOps(db, extra);
+  return extra.length;
+}
 function save(){
   setSaveState('pending');
   clearTimeout(saveTimer);
@@ -382,18 +437,51 @@ function save(){
 }
 async function doSave(){
   if(saving){ pendingSave = true; return; }
+  const ops = computeOps();
+  if(!ops.length){ setSaveState('ok'); return; }
   saving = true;
+  const prevRev = db.rev||0;
   try{
-    db.salvatoIl = new Date().toISOString();
-    await api('/api/data', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(db, null, 1)});
-    setSaveState('ok');
+    let r, tries = 0;
+    while(true){
+      r = await fetch('/api/ops', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ops})});
+      if(r.status===503 && ++tries<4){ await new Promise(ok=>setTimeout(ok, 1500)); continue; }
+      break;
+    }
+    if(!r.ok) throw new Error((await r.text()) || r.statusText);
+    const nd = await r.json();
+    replaceNext = false;
+    const extra = adopt(nd, ops);
+    setSaveState(extra ? 'pending' : 'ok');
+    if(extra) pendingSave = true;
+    if(nd.rev !== prevRev+1 && !modalOpen()) render();   // nel frattempo altri PC hanno salvato
+    else renderNav();
   }catch(e){
     setSaveState('err'); toast('Errore di salvataggio: '+e.message, true);
   }finally{
     saving = false;
-    if(pendingSave){ pendingSave = false; doSave(); }
+    if(pendingSave){ pendingSave = false; setTimeout(doSave, 50); }
   }
 }
+const modalOpen = () => $('#overlay').classList.contains('show');
+function userBusy(){
+  const a = document.activeElement;
+  return a && a.closest && a.closest('#view') && ['INPUT','TEXTAREA','SELECT'].includes(a.tagName);
+}
+async function poll(){
+  if(!db || saving || replaceNext || modalOpen() || userBusy()) return;
+  try{
+    const r = await fetch('/api/data?rev='+(db.rev||0));
+    if(r.status===204 || !r.ok) return;
+    const nd = await r.json();
+    if(!nd || saving || modalOpen() || userBusy()) return;
+    const pend = adopt(nd);
+    render();
+    if(pend) save();
+    if(nd.salvatoDa && nd.salvatoDa!==info.utente) toast('Dati aggiornati da '+nd.salvatoDa);
+  }catch(e){}
+}
+setInterval(poll, 8000);
 function setSaveState(s){
   const el = $('#saveState');
   if(s==='ok') el.innerHTML = '<span class="led ok"></span> Salvato';
@@ -468,9 +556,7 @@ function renderNav(){
   const c = counts(activeScadenze());
   const n = c.scaduta + c.urgente;
   $('#nav').innerHTML = NAV.map(n2=>`<button class="${ui.view===n2.id?'active':''}" onclick="go('${n2.id}')"><span>${n2.ico}</span>${n2.label}${n2.id==='scadenze'&&n?`<span class="count">${n}</span>`:''}</button>`).join('');
-  $('#hdrSummary').innerHTML = c.scaduta ? `<span class="led scaduta"></span> ${c.scaduta} scadut${c.scaduta>1?'e':'a'}`
-    : c.urgente ? `<span class="led urgente"></span> ${c.urgente} entro 7 gg`
-    : c.avviso ? `<span class="led avviso"></span> ${c.avviso} in preavviso` : `<span class="led ok"></span> Tutto regolare`;
+  updateAlerts();
   document.title = (n ? `(${n}) ` : '') + 'Controllo Scadenze' + (db.settings.nomeUfficio ? ' — '+db.settings.nomeUfficio : '');
   $('#officeName').textContent = db.settings.nomeUfficio ? db.settings.nomeUfficio + ' · gestione scadenze' : 'Gestione scadenze ufficio';
 }
@@ -520,6 +606,51 @@ function sortList(list){
 }
 function setSort(k){ ui.sort = {k, dir: ui.sort.k===k ? -ui.sort.dir : 1}; render(); }
 function th(k,label){ const a = ui.sort.k===k ? (ui.sort.dir>0?' ▲':' ▼') : ''; return `<th class="sortable" onclick="setSort('${k}')">${label}${a}</th>`; }
+
+/* ---------------- pallini rosso / giallo in alto a destra ---------------- */
+let popTab = null;
+function redList(){ return sortByDate(activeScadenze().filter(s=>daysTo(s.data)<0)); }
+function yelList(){ return sortByDate(activeScadenze().filter(s=>{const g=daysTo(s.data); return g>=0 && g<=30;})); }
+function updateAlerts(){
+  const r = redList().length, y = yelList().length;
+  $('#nRed').textContent = r; $('#nYel').textContent = y;
+  $('#btnRed').className = 'alertbtn red' + (r?' on':'') + (popTab==='red'?' sel':'');
+  $('#btnYel').className = 'alertbtn yel' + (y?' on':'') + (popTab==='yel'?' sel':'');
+  $('#btnRed .led').className = 'led' + (r?' scaduta':'');
+  $('#btnYel .led').className = 'led' + (y?' avviso':'');
+  $('#btnRed').title = r ? `${r} scadenze già passate — clic per vederle` : 'Nessuna scadenza passata';
+  $('#btnYel').title = y ? `${y} scadenze entro 30 giorni — clic per vederle` : 'Nessuna scadenza entro 30 giorni';
+  if(popTab) renderPop();
+}
+function togglePop(t, ev){
+  if(ev) ev.stopPropagation();
+  popTab = popTab===t ? null : t;
+  if(popTab) renderPop(); else $('#pop').classList.remove('show');
+  updateAlerts();
+}
+function closePop(){ if(popTab){ popTab=null; $('#pop').classList.remove('show'); updateAlerts(); } }
+document.addEventListener('click', closePop);
+function renderPop(){
+  const red = redList(), yel = yelList();
+  const list = popTab==='red' ? red : yel;
+  const item = s => {
+    const e = elem(s.elementoId)||{nome:'?'}; const c = cat(e.categoriaId)||{icona:'📦'}; const g = daysTo(s.data); const st = statoOf(s);
+    return `<div class="it"><span class="cat-ico">${esc(c.icona)}</span>
+      <div class="tx"><b>${esc(e.nome)}</b><span>${esc(s.tipo)}</span></div>
+      <div class="dt"><div>${fmtD(s.data)}</div><div class="days ${st}">${daysLabel(g)}</div></div>
+      <button class="btn ok sm" onclick="closePop();formCompleta('${s.id}')" title="Segna come fatto">✔</button>
+      <button class="btn sm ghost" onclick="closePop();formScadenza('${s.id}')" title="Modifica">✎</button></div>`;
+  };
+  $('#pop').innerHTML = `
+    <div class="tabs">
+      <button class="red ${popTab==='red'?'act':''}" onclick="popTab='red';updateAlerts()"><span class="led ${red.length?'scaduta':''}"></span>Scadute (${red.length})</button>
+      <button class="yel ${popTab==='yel'?'act':''}" onclick="popTab='yel';updateAlerts()"><span class="led ${yel.length?'avviso':''}"></span>Entro 30 giorni (${yel.length})</button>
+    </div>
+    <div class="list">${list.length ? list.map(item).join('') : `<div class="empty">${popTab==='red'?'✔ Nessuna scadenza passata.':'✔ Nessuna scadenza nei prossimi 30 giorni.'}</div>`}</div>
+    <div class="foot"><span class="muted" style="font-size:12px">${popTab==='red'?'Scadenze con data già passata':'Scadenze tra oggi e i prossimi 30 giorni'}</span>
+      <button class="btn sm" onclick="closePop();ui.f={q:'',cat:'',stato:'${popTab==='red'?'scaduta':'giallo'}',el:''};go('scadenze')">Apri elenco completo →</button></div>`;
+  $('#pop').classList.add('show');
+}
 
 /* ---------------- CRUSCOTTO ---------------- */
 function viewDashboard(){
@@ -583,6 +714,7 @@ function filteredScadenze(){
   let list = f.stato==='completate' ? db.scadenze.filter(s=>s.stato==='completata') : openScadenze();
   if(f.stato==='attive') list = list.filter(s=>statoOf(s)!=='sospesa');
   else if(['scaduta','urgente','avviso','ok','sospesa'].includes(f.stato)) list = list.filter(s=>statoOf(s)===f.stato);
+  else if(f.stato==='giallo') list = list.filter(s=>{const g=daysTo(s.data); return statoOf(s)!=='sospesa' && g>=0 && g<=30;});
   else if(f.stato==='entro30') list = list.filter(s=>{const st=statoOf(s); const g=daysTo(s.data); return st!=='sospesa' && g<=30;});
   if(f.cat) list = list.filter(s=>(elem(s.elementoId)||{}).categoriaId===f.cat);
   if(f.el) list = list.filter(s=>s.elementoId===f.el);
@@ -603,7 +735,7 @@ function viewScadenze(){
     <input type="search" placeholder="🔍 Cerca (targa, nome, tipo, note…)" value="${esc(f.q)}" oninput="ui.f.q=this.value;refreshTable()" style="min-width:260px">
     <select onchange="ui.f.cat=this.value;render()"><option value="">Tutte le categorie</option>${db.categorie.map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${esc(c.icona)} ${esc(c.nome)}</option>`).join('')}</select>
     <select onchange="ui.f.stato=this.value;render()">
-      ${[['attive','Tutte le attive'],['scaduta','Solo scadute'],['urgente','Entro 7 giorni'],['avviso','In preavviso'],['entro30','Entro 30 giorni (+ scadute)'],['ok','Regolari'],['sospesa','Sospese (elementi dismessi)'],['completate','Completate (storico)']]
+      ${[['attive','Tutte le attive'],['scaduta','Solo scadute'],['urgente','Entro 7 giorni'],['avviso','In preavviso'],['giallo','Entro 30 giorni (da oggi)'],['entro30','Entro 30 giorni + scadute'],['ok','Regolari'],['sospesa','Sospese (elementi dismessi)'],['completate','Completate (storico)']]
         .map(([v,l])=>`<option value="${v}" ${f.stato===v?'selected':''}>${l}</option>`).join('')}
     </select>
     ${elSel?`<span class="badge ok" style="cursor:pointer" onclick="ui.f.el='';render()">Elemento: ${esc(elSel.nome)} ✕</span>`:''}
@@ -741,6 +873,7 @@ function formElemento(id, presetCat){
         toCreate.forEach(({m,d})=>db.scadenze.push({id:uid(), elementoId:e.id, tipo:m.nome, data:d, ricorrenzaMesi:Number(m.mesi)||0, preavviso:m.preavviso??'', costo:'', note:'', stato:'aperta'}));
         toast(`Elemento creato${toCreate.length?` con ${toCreate.length} scadenze`:''}`);
       } else {
+        if(!elem(id)){ toast('L\'elemento è stato eliminato da un altro utente', true); closeModal(); render(); return; }
         Object.assign(elem(id), e); toast('Elemento salvato');
       }
       save(); closeModal(); render();
@@ -750,7 +883,7 @@ function formElemento(id, presetCat){
   bind();
 }
 function delElemento(id){
-  const e = elem(id); const n = db.scadenze.filter(s=>s.elementoId===id).length;
+  const e = elem(id); if(!e) return; const n = db.scadenze.filter(s=>s.elementoId===id).length;
   if(!confirm(`Eliminare "${e.nome}" e le sue ${n} scadenze (incluso lo storico)?\n\nSuggerimento: se è stato venduto o dismesso puoi invece togliere la spunta "Attivo" per conservarne lo storico.`)) return;
   db.elementi = db.elementi.filter(x=>x.id!==id);
   db.scadenze = db.scadenze.filter(s=>s.elementoId!==id);
@@ -791,7 +924,7 @@ function formScadenza(id, presetEl){
       if(!v.tipo){ toast('Indica il tipo di scadenza', true); $('#fs_tipo').focus(); return; }
       if(!v.data){ toast('Indica la data', true); $('#fs_data').focus(); return; }
       if(isNew) db.scadenze.push({id:uid(), stato:'aperta', ...v});
-      else Object.assign(db.scadenze.find(x=>x.id===id), v);
+      else { const t = db.scadenze.find(x=>x.id===id); if(!t){ toast('La scadenza è stata eliminata da un altro utente', true); closeModal(); render(); return; } Object.assign(t, v); }
       save(); closeModal(); render(); toast('Scadenza salvata');
     }},
   ]);
@@ -815,7 +948,7 @@ function formScadenza(id, presetEl){
   setTimeout(()=>(s.elementoId?$('#fs_tipo'):$('#fs_el')).focus(), 30);
 }
 function delScadenza(id){
-  const s = db.scadenze.find(x=>x.id===id);
+  const s = db.scadenze.find(x=>x.id===id); if(!s) return;
   if(!confirm(`Eliminare definitivamente la scadenza "${s.tipo}" del ${fmtD(s.data)}?`)) return;
   db.scadenze = db.scadenze.filter(x=>x.id!==id);
   save(); closeModal(); render(); toast('Scadenza eliminata');
@@ -845,6 +978,8 @@ function formCompleta(id){
     {label:'Annulla', fn:closeModal},
     {label:'✔ Conferma', cls:'primary', fn:()=>{
       const fatto = $('#fc_data').value || todayISO();
+      const s = db.scadenze.find(x=>x.id===id);
+      if(!s || s.stato==='completata'){ toast('Scadenza già gestita o eliminata da un altro utente', true); closeModal(); render(); return; }
       s.stato = 'completata'; s.completataIl = fatto;
       s.costoEffettivo = $('#fc_costo').value===''?'':Number($('#fc_costo').value);
       s.noteCompletamento = $('#fc_note').value;
@@ -921,7 +1056,7 @@ function viewStorico(){
     </tbody></table>`:'<div class="empty">Ancora nessuna scadenza completata. Quando premi "✔ Fatto" su una scadenza, la trovi qui.</div>'}</div></div>`;
 }
 function riapri(id){
-  const s = db.scadenze.find(x=>x.id===id);
+  const s = db.scadenze.find(x=>x.id===id); if(!s) return;
   if(!confirm('Riportare questa scadenza tra quelle aperte?\n(Se era stata creata la scadenza successiva, eliminala a mano se non serve.)')) return;
   s.stato='aperta'; delete s.completataIl; save(); render(); toast('Scadenza riaperta');
 }
@@ -975,7 +1110,7 @@ function formCategoria(id){
         campi:$('#fk_campi').value.split('\n').map(x=>x.trim()).filter(Boolean),
         modelli:[...document.querySelectorAll('#fk_mod .mrow')].map(r=>({nome:r.querySelector('.m_nome').value.trim(),
           mesi:Number(r.querySelector('.m_mesi').value)||0, preavviso:r.querySelector('.m_pre').value===''?'':Number(r.querySelector('.m_pre').value)})).filter(m=>m.nome)};
-      if(isNew) db.categorie.push({id:uid(), ...v}); else Object.assign(cat(id), v);
+      if(isNew) db.categorie.push({id:uid(), ...v}); else if(cat(id)) Object.assign(cat(id), v);
       save(); closeModal(); render(); toast('Categoria salvata');
     }},
   ], true);
@@ -1000,10 +1135,23 @@ function viewImpostazioni(){
       <p class="muted" style="font-size:13px">All'accensione del PC il programma controlla le scadenze e si apre <b>solo se c'è qualcosa di scaduto o in preavviso</b>. Altrimenti resta chiuso.</p>
       <div id="autostartMsg" class="muted" style="font-size:12px"></div>
     </div></div>
+    <div class="panel" style="grid-column:1/-1"><div class="ph"><h2>Cartella dati condivisa (più PC)</h2></div><div class="pb">
+      <div class="form">
+        <div class="field full"><label>Cartella dati in uso</label><div class="path" id="dataDir">…</div>
+          <span class="hint">Tutti i PC che usano la stessa cartella vedono e modificano le stesse scadenze, in contemporanea.</span></div>
+        <div class="field full"><label>Cambia cartella dati</label>
+          <input type="text" id="newDir" placeholder="es. &#92;&#92;SERVER&#92;Scadenze&#92;dati   oppure   Z:&#92;Scadenze&#92;dati">
+          <span class="hint">Usa preferibilmente il percorso di rete completo (&#92;&#92;NOMESERVER&#92;cartella) invece della lettera di unità.</span></div>
+        <label class="chk full"><input type="checkbox" id="newDirCopy"> Copia i dati attuali nella nuova cartella (solo se lì non ci sono ancora dati)</label>
+        <label class="chk full"><input type="checkbox" id="newDirAll"> Vale per tutti i PC che avviano questo stesso .exe (salva il file ControlloScadenze.ini accanto al programma)</label>
+        <div class="full"><button class="btn primary" onclick="changeDataDir()">Usa questa cartella</button></div>
+      </div>
+      <div class="sect"><h4>Utenti collegati ora</h4><div id="onlineList" class="muted">…</div></div>
+    </div></div>
     <div class="panel"><div class="ph"><h2>Dati e backup</h2></div><div class="pb">
       <div class="field"><label>File dati</label><div class="path" id="dataPath">…</div></div>
-      <p class="muted" style="font-size:13px">I dati sono salvati automaticamente ad ogni modifica. Ogni giorno viene conservata una copia nella cartella <span class="mono">backup</span> (ultimi 60 giorni).
-      Per usarlo su più PC puoi mettere il programma in una cartella condivisa (un utente alla volta).</p>
+      <p class="muted" style="font-size:13px">I dati sono salvati automaticamente ad ogni modifica e aggiornati dagli altri PC ogni pochi secondi.
+      Ogni giorno viene conservata una copia nella cartella <span class="mono">backup</span> (ultimi 60 giorni).</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button class="btn" onclick="api('/api/apricartella',{method:'POST'})">📂 Apri cartella dati</button>
         <button class="btn" onclick="exportJSON()">⇩ Esporta backup (.json)</button>
@@ -1021,11 +1169,31 @@ function viewImpostazioni(){
     </div></div>
   </div>`;
 }
-async function loadInfo(){
+async function refreshInfo(){
   try{
     info = await (await api('/api/info')).json();
+    const on = info.online||[];
+    $('#usersPill').textContent = `👥 ${Math.max(on.length,1)} ${on.length>1?'collegati':'collegato'}`;
+    $('#usersPill').title = 'Tu: ' + info.utente + '\nCollegati:\n' + (on.join('\n')||info.utente);
+    if(ui.view==='impostazioni' && $('#onlineList')) $('#onlineList').innerHTML = (on.length?on:[info.utente]).map(u=>`<div>● ${esc(u)}${u===info.utente?' <span class="muted">(tu)</span>':''}</div>`).join('');
+  }catch(e){}
+}
+async function changeDataDir(){
+  const path = $('#newDir').value.trim();
+  if(!path){ toast('Scrivi il percorso della cartella', true); return; }
+  if(!confirm(`Usare la cartella\n${path}\nper i dati delle scadenze?`)) return;
+  await doSave();
+  try{
+    await api('/api/datadir', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path, copia:$('#newDirCopy').checked, tutti:$('#newDirAll').checked})});
+    toast('Cartella dati cambiata'); setTimeout(()=>location.reload(), 700);
+  }catch(e){ toast(e.message, true); }
+}
+async function loadInfo(){
+  try{
+    await refreshInfo();
     if(ui.view!=='impostazioni') return;
-    $('#dataPath').textContent = info.dataPath; $('#ver').textContent = info.version;
+    $('#dataPath').textContent = info.dataPath; $('#dataDir').textContent = info.dataDir; $('#ver').textContent = info.version;
     const a = $('#autostart'); a.checked = !!info.autostart; a.disabled = !info.windows;
     if(!info.windows) $('#autostartMsg').textContent = 'Disponibile solo su Windows.';
   }catch(e){}
@@ -1061,7 +1229,7 @@ $('#fileImport').addEventListener('change', async ev=>{
     const d = JSON.parse(await f.text());
     if(!d || !Array.isArray(d.scadenze) || !Array.isArray(d.elementi)) throw new Error('il file non è un backup di questo programma');
     if(!confirm(`Ripristinare il backup "${f.name}"?\n${d.elementi.length} elementi, ${d.scadenze.length} scadenze.\n\nI dati attuali verranno sostituiti.`)) return;
-    db = normalize(d); save(); render(); toast('Backup ripristinato');
+    db = normalize(d); replaceNext = true; save(); render(); toast('Backup ripristinato');
   }catch(e){ toast('Impossibile leggere il file: '+e.message, true); }
 });
 async function quitApp(){
@@ -1074,7 +1242,7 @@ async function quitApp(){
 function resetAll(){
   if(!confirm('ATTENZIONE: cancellare TUTTI gli elementi e le scadenze?\n(Resta comunque il backup giornaliero nella cartella "backup".)')) return;
   if(prompt('Per confermare scrivi CANCELLA')!=='CANCELLA') return;
-  db = defaultDB(); save(); go('cruscotto'); toast('Dati cancellati');
+  db = defaultDB(); replaceNext = true; save(); go('cruscotto'); toast('Dati cancellati');
 }
 
 /* ---------------- modale ---------------- */
@@ -1090,7 +1258,7 @@ function openModal(title, body, buttons=[], wide=false){
   });
   $('#overlay').classList.add('show');
 }
-function closeModal(){ $('#overlay').classList.remove('show'); $('#modal').innerHTML=''; }
+function closeModal(){ $('#overlay').classList.remove('show'); $('#modal').innerHTML=''; setTimeout(poll, 600); }
 $('#overlay').addEventListener('mousedown', e=>{ if(e.target.id==='overlay') closeModal(); });
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && $('#overlay').classList.contains('show')) closeModal();
@@ -1110,12 +1278,14 @@ function tick(){
   try{
     const d = await (await api('/api/data')).json();
     db = d ? normalize(d) : defaultDB();
-    if(!d) await doSave();
+    if(d) takeSnap();
+    else await doSave();       // primo avvio: crea il file con le categorie predefinite
+    await refreshInfo();
   }catch(e){
     $('#view').innerHTML = `<div class="panel"><div class="empty">Impossibile caricare i dati: ${esc(e.message)}</div></div>`;
     return;
   }
-  tick(); setInterval(tick, 15000);
+  tick(); setInterval(tick, 15000); setInterval(refreshInfo, 30000);
   ping();
   render();
 })();

@@ -1,3 +1,5 @@
 *.zip
 scadenze_dati.json
 backup/
+dati/
+*.ini
