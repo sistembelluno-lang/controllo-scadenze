@@ -1,12 +1,12 @@
 =====================================================================
- CONTROLLO_SISTEM - Gestione scadenze  (versione 1.1, uso in rete)
+ CONTROLLO_SISTEM - Gestione scadenze  (versione 1.2, uso in rete)
  GUIDA ALLA CREAZIONE DELLA CARTELLA CONDIVISA
 =====================================================================
 
 COME E' FATTA
   SERVER:  C:\ControlloScadenze\            <- programma (condiviso in rete)
            C:\ControlloScadenze\dati\       <- dati comuni + backup giornalieri
-  PC:      collegamento sul desktop  ->  \\NOMESERVER\ControlloScadenze\ControlloScadenze.exe
+  PC:      icona sul desktop  ->  \\NOMESERVER\ControlloScadenze\ControlloScadenze.exe
 
   Tutti i PC avviano lo stesso programma dal server e lavorano sugli stessi dati.
   Il "server" puo' essere un Windows Server oppure un normale PC Windows 10/11
@@ -28,7 +28,7 @@ SOLUZIONE SENZA AMMINISTRATORE:
      file di testo di prova (tasto destro > Nuovo > Documento di testo), poi eliminalo.
      Se non riesci, quella cartella e' in sola lettura: scegline un'altra
      o chiedi all'amministratore il permesso "Modifica".
-  4. Da ogni PC: doppio clic su "Installa su questo PC.bat" (PARTE B).
+  4. Da ogni PC segui la PARTE B.
   NON serve eseguire "SERVER - Condividi questa cartella.bat".
 
 ---------------------------------------------------------------------
@@ -39,7 +39,6 @@ A1. Copia lo zip sul server e fai: tasto destro > "Estrai tutto..."
     Come destinazione scrivi:   C:\
     Otterrai la cartella  C:\ControlloScadenze  con dentro:
        ControlloScadenze.exe
-       Installa su questo PC.bat
        SERVER - Condividi questa cartella.bat
        setup_server.ps1
        LEGGIMI.txt
@@ -95,38 +94,43 @@ M4. Nome del server: Impostazioni > Sistema > Informazioni su > "Nome dispositiv
 
 
 ---------------------------------------------------------------------
- PARTE B - SU OGNI PC DELL'UFFICIO
+ PARTE B - SU OGNI PC DELL'UFFICIO   (NON serve essere amministratore)
 ---------------------------------------------------------------------
 
-B1. Premi  tasto Windows + R , scrivi il percorso di rete, es.
-        \\SERVER01\ControlloScadenze
-    e premi INVIO. Si apre la cartella del server.
+IMPORTANTE: NON usare "Esegui come amministratore". Non serve e anzi crea
+problemi (l'icona finisce sul desktop dell'amministratore e non sul tuo).
+
+B1. Apri la cartella del programma sul server, ad esempio con
+    tasto Windows + R  ->  \\SERVER01\ControlloScadenze  ->  INVIO
+    (oppure dalla solita unita' di rete, es. Z:\ControlloScadenze).
       - Se chiede nome utente e password (uffici SENZA dominio):
-        inserisci un utente e la password DEL SERVER
-        (es.  SERVER01\mario ) e spunta "Memorizza credenziali".
-        Consiglio: crea sul server un utente per ogni persona (o uno comune
-        per l'ufficio) con password.
+        inserisci un utente e la password DEL SERVER e spunta "Memorizza credenziali".
 
-B2. Doppio clic su  "Installa su questo PC.bat"
-    -> sul desktop compare l'icona "Controllo Scadenze".
+B2. Fai DOPPIO CLIC su  ControlloScadenze.exe
+      - "Windows ha protetto il PC"  ->  "Ulteriori informazioni" > "Esegui comunque".
+      - Se compare "Avviso di sicurezza - Apri file"  ->  "Esegui".
+    Dopo qualche secondo si apre la finestra del programma.
+    Se la finestra non si apre, compare un messaggio che spiega cosa fare
+    (con l'indirizzo da aprire in Edge o Chrome).
 
-B3. Apri il programma dall'icona sul desktop.
-      - "Windows ha protetto il PC"  ->  "Ulteriori informazioni" > "Esegui comunque"
-        (succede perche' il programma non e' firmato digitalmente).
-      - Se ad OGNI avvio compare "Avviso di sicurezza - Apri file":
-        Pannello di controllo > Opzioni Internet > scheda Sicurezza > Intranet locale
-        > Siti > Avanzate > aggiungi   file://SERVER01   (nome del tuo server)
-        > Aggiungi > Chiudi > OK.
+B3. ICONA SUL DESKTOP: la prima volta il programma mostra in alto
+    "Vuoi l'icona Controllo Scadenze sul desktop?"  ->  "Crea icona sul desktop".
+    Se non funziona, creala a mano:
+      tasto destro su ControlloScadenze.exe > "Invia a" > "Desktop (crea collegamento)"
+      (su Windows 11: tasto destro > "Mostra altre opzioni" > "Invia a").
 
 B4. CONTROLLO: nel programma vai in Impostazioni > "Cartella dati condivisa".
-    "Cartella dati in uso" deve essere:
+    "Cartella dati in uso" deve essere la cartella "dati" SUL SERVER, es.
         \\SERVER01\ControlloScadenze\dati
-    e in alto a destra "Collegati" mostra quante persone lo stanno usando.
+    Se in alto compare un avviso giallo "i dati sono salvati SOLO su questo PC",
+    non hai il permesso di scrittura su quella cartella del server.
 
-B5. (Facoltativo) Impostazioni > "Avvia con Windows": il programma si apre
+B5. Per evitare l'"Avviso di sicurezza - Apri file" ad ogni avvio:
+    Pannello di controllo > Opzioni Internet > scheda Sicurezza > Intranet locale
+    > Siti > Avanzate > aggiungi   file://SERVER01   (nome del tuo server) > Aggiungi > Chiudi > OK.
+
+B6. (Facoltativo) Impostazioni > "Avvia con Windows": il programma si apre
     all'accensione del PC solo se ci sono scadenze passate o entro 30 giorni.
-    Va attivato su ogni PC.
-
 
 ---------------------------------------------------------------------
  USO IN RETE - DA SAPERE
@@ -146,6 +150,9 @@ PROBLEMI FREQUENTI
   (prova con l'indirizzo IP: \\192.168.1.10\ControlloScadenze), rete del server
   impostata come "Pubblica", oppure firewall (vedi M3).
 - Il programma dice "NON salvato" -> l'utente non ha il permesso di scrittura (vedi M1 e M2).
+- Doppio clic e "non succede nulla" -> attendi 20 secondi: compare un messaggio con le istruzioni.
+  Il registro degli errori e' in  %LOCALAPPDATA%\ControlloScadenze\ControlloScadenze.log
+  (incollalo nella barra di Esplora file per aprirlo).
 - "Il file dati e' occupato da un altro PC" -> riprova dopo qualche secondo.
 
 NOTA: le periodicita' proposte (corsi sicurezza, revisioni...) sono indicative:

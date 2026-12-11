@@ -11,8 +11,8 @@ elenco degli utenti collegati). In alto a destra un **pallino rosso** mostra le 
 e un **pallino giallo** quelle entro 30 giorni: cliccandoli si apre l'elenco.
 
 ### Installazione in rete
-1. Copia la cartella `ControlloScadenze` (exe + `Installa su questo PC.bat`) in una cartella condivisa del server, con permessi di lettura/scrittura per gli utenti.
-2. Su ogni PC apri la cartella dal server ed esegui `Installa su questo PC.bat` (crea il collegamento sul desktop).
+1. Copia la cartella `ControlloScadenze` in una cartella condivisa del server, con permessi di lettura/scrittura per gli utenti (se la condivisione non esiste, un amministratore può crearla con `SERVER - Condividi questa cartella.bat`).
+2. Su ogni PC apri la cartella dal server e fai doppio clic su `ControlloScadenze.exe` (senza "Esegui come amministratore"); il programma propone di creare l'icona sul desktop.
 3. I dati vengono salvati nella sottocartella `dati` sul server. In alternativa, in *Impostazioni → Cartella dati condivisa* puoi indicare qualsiasi percorso di rete.
 
 ## Compilare l'eseguibile
@@ -28,7 +28,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H wi
 - `main.go` – server locale (solo 127.0.0.1:47811), salvataggio dati e backup giornaliero
 - `sys_windows.go` – apertura finestra (Edge/Chrome in modalità app), avvio automatico con Windows
 - `sys_other.go` – equivalenti per Linux/macOS (per test)
-- `Installa su questo PC.bat` – crea il collegamento sul desktop
+- `SERVER - Condividi questa cartella.bat` + `setup_server.ps1` – crea la condivisione sul server (richiede amministratore)
 - `web/index.html` – interfaccia completa (incorporata nell'eseguibile)
 
 I dati vengono salvati in `dati/scadenze_dati.json` (o nella cartella indicata in `ControlloScadenze.ini`); copie giornaliere in `dati/backup/`.

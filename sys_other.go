@@ -11,21 +11,30 @@ import (
 
 const isWindows = false
 
-func openUI(url string) {
-	fmt.Println("Apri nel browser:", url)
+func opener() string {
 	if runtime.GOOS == "darwin" {
-		exec.Command("open", url).Start()
-	} else {
-		exec.Command("xdg-open", url).Start()
+		return "open"
 	}
+	return "xdg-open"
 }
 
-func openFolder(dir string) {
-	if runtime.GOOS == "darwin" {
-		exec.Command("open", dir).Start()
-	} else {
-		exec.Command("xdg-open", dir).Start()
-	}
+func msgBox(title, text string, warning bool) { fmt.Println(title+":", text) }
+
+func openAppWindow(url string) error {
+	return errors.New("finestra dedicata disponibile solo su Windows")
+}
+
+func openDefaultBrowser(url string) error {
+	fmt.Println("Apri nel browser:", url)
+	return exec.Command(opener(), url).Start()
+}
+
+func openUI(url string) { _ = openDefaultBrowser(url) }
+
+func openFolder(dir string) { exec.Command(opener(), dir).Start() }
+
+func createDesktopShortcut() (string, error) {
+	return "", errors.New("disponibile solo su Windows")
 }
 
 func autostartEnabled() bool { return false }

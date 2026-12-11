@@ -78,6 +78,9 @@ nav .count{background:var(--red);color:#fff;border-radius:999px;font:700 11px va
 main{padding:20px;max-width:1500px;margin:0 auto}
 .offline{display:none;background:var(--redbg);border:1px solid var(--red);color:#fecaca;padding:10px 14px;border-radius:var(--r);margin-bottom:14px}
 .offline.show{display:block}
+.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:var(--r);margin-bottom:14px;border:1px solid var(--accent);background:var(--accentbg)}
+.banner.warn{border-color:var(--amber);background:var(--amberbg);color:#fef08a}
+.banner .sp{flex:1}
 
 /* ---------- generic ---------- */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:18px}
@@ -258,6 +261,7 @@ td.acts{white-space:nowrap;text-align:right}
 </header>
 <nav id="nav"></nav>
 <main>
+  <div id="banners"></div>
   <div class="offline" id="offline">⚠ Connessione con il programma persa. Chiudi questa finestra e riavvia <b>ControlloScadenze.exe</b>.</div>
   <div id="printHeader"></div>
   <div id="view"></div>
@@ -1154,6 +1158,7 @@ function viewImpostazioni(){
       Ogni giorno viene conservata una copia nella cartella <span class="mono">backup</span> (ultimi 60 giorni).</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button class="btn" onclick="api('/api/apricartella',{method:'POST'})">📂 Apri cartella dati</button>
+        <button class="btn" onclick="makeShortcut()">🖥 Crea icona sul desktop</button>
         <button class="btn" onclick="exportJSON()">⇩ Esporta backup (.json)</button>
         <button class="btn" onclick="document.getElementById('fileImport').click()">⇧ Ripristina da backup</button>
         <button class="btn" onclick="exportCSV(true)">⇩ Esporta tutto in Excel (CSV)</button>
@@ -1175,8 +1180,32 @@ async function refreshInfo(){
     const on = info.online||[];
     $('#usersPill').textContent = `👥 ${Math.max(on.length,1)} ${on.length>1?'collegati':'collegato'}`;
     $('#usersPill').title = 'Tu: ' + info.utente + '\nCollegati:\n' + (on.join('\n')||info.utente);
+    renderBanners();
     if(ui.view==='impostazioni' && $('#onlineList')) $('#onlineList').innerHTML = (on.length?on:[info.utente]).map(u=>`<div>● ${esc(u)}${u===info.utente?' <span class="muted">(tu)</span>':''}</div>`).join('');
   }catch(e){}
+}
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function renderBanners(){
+  let h = '';
+  if(info.fallback) h += `<div class="banner warn">⚠ Non riesco a scrivere nella cartella del programma sul server: i dati sono salvati SOLO su questo PC
+    (<span class="mono">${esc(info.dataDir)}</span>). Controlla di avere il permesso di scrittura sulla cartella "dati", oppure indica la cartella in Impostazioni.</div>`;
+  if(info.windows && !lsGet('cs_lnk_ok')) h += `<div class="banner">🖥 Vuoi l'icona <b>Controllo Scadenze</b> sul desktop di questo PC?
+    <span class="sp"></span><button class="btn primary sm" onclick="makeShortcut()">Crea icona sul desktop</button>
+    <button class="btn ghost sm" onclick="lsSet('cs_lnk_ok','1');renderBanners()">Non ora</button></div>`;
+  $('#banners').innerHTML = h;
+}
+async function makeShortcut(){
+  try{
+    await api('/api/collegamento',{method:'POST'});
+    lsSet('cs_lnk_ok','1'); renderBanners(); toast('Icona "Controllo Scadenze" creata sul desktop');
+  }catch(e){
+    openModal('Icona sul desktop', `<p>Non sono riuscito a creare l'icona automaticamente (probabilmente l'ha bloccato l'antivirus).</p>
+      <p><b>Creala a mano, in 3 clic:</b></p><ol><li>Apri la cartella del programma sul server</li>
+      <li>Tasto destro su <b>ControlloScadenze.exe</b></li>
+      <li><b>Invia a</b> → <b>Desktop (crea collegamento)</b><br><span class="muted">Su Windows 11: prima "Mostra altre opzioni".</span></li></ol>`,
+      [{label:'Apri cartella del programma', fn:()=>api('/api/apricartella?exe=1',{method:'POST'})},{label:'OK', cls:'primary', fn:()=>{lsSet('cs_lnk_ok','1');renderBanners();closeModal();}}]);
+  }
 }
 async function changeDataDir(){
   const path = $('#newDir').value.trim();

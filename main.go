@@ -34,7 +34,7 @@ var indexHTML []byte
 
 const (
 	appName    = "ControlloScadenze"
-	appVersion = "1.1.0"
+	appVersion = "1.2.0"
 	basePort   = 47811
 	dataFile   = "scadenze_dati.json"
 	lockFile   = "scadenze_dati.lock"
@@ -56,12 +56,89 @@ var (
 	mu       sync.Mutex // serializza le scritture di questo PC
 	lastPing atomic.Int64
 	byeAt    atomic.Int64
+	uiSeen   atomic.Bool // la pagina è stata caricata da un browser
+	fallback bool        // la cartella dati prevista non era scrivibile
+
+	logMu   sync.Mutex
+	logPath string
 )
 
-func getDataDir() string { dirMu.RLock(); defer dirMu.RUnlock(); return dataDir }
+// logf scrive un registro locale (%LOCALAPPDATA%\ControlloScadenze\ControlloScadenze.log)
+func logf(format string, a ...any) {
+	logMu.Lock()
+	defer logMu.Unlock()
+	if logPath == "" {
+		return
+	}
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s  %s\r\n", time.Now().Format("2006-01-02 15:04:05"), fmt.Sprintf(format, a...))
+}
+
+func initLog() {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		base = os.TempDir()
+	}
+	dir := filepath.Join(base, appName)
+	if os.MkdirAll(dir, 0o755) != nil {
+		return
+	}
+	logPath = filepath.Join(dir, appName+".log")
+	if st, err := os.Stat(logPath); err == nil && st.Size() > 1<<20 {
+		os.Remove(logPath)
+	}
+}
+
+// showUI apre la finestra e controlla che si sia davvero aperta; altrimenti prova il
+// browser predefinito e, come ultima possibilità, mostra un messaggio con l'indirizzo.
+func showUI(url string) {
+	uiSeen.Store(false)
+	wait := func(d time.Duration) bool {
+		end := time.Now().Add(d)
+		for time.Now().Before(end) {
+			if uiSeen.Load() {
+				return true
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		return uiSeen.Load()
+	}
+	if err := openAppWindow(url); err != nil {
+		logf("finestra Edge/Chrome non avviata: %v", err)
+	} else if wait(15 * time.Second) {
+		logf("finestra aperta")
+		return
+	} else {
+		logf("finestra Edge/Chrome avviata ma la pagina non si è caricata")
+	}
+	if err := openDefaultBrowser(url); err != nil {
+		logf("browser predefinito non avviato: %v", err)
+	} else if wait(20 * time.Second) {
+		logf("pagina aperta nel browser predefinito")
+		return
+	}
+	logf("nessuna finestra aperta: mostro il messaggio")
+	msgBox("Controllo Scadenze",
+		"Il programma è avviato ma non riesce ad aprire la finestra.\n\n"+
+			"Apri Microsoft Edge o Google Chrome e scrivi nella barra degli indirizzi:\n\n    "+url+
+			"\n\nRegistro degli errori:\n"+logPath, true)
+}
+
+func getDataDir() string  { dirMu.RLock(); defer dirMu.RUnlock(); return dataDir }
 func setDataDir(d string) { dirMu.Lock(); dataDir = d; dirMu.Unlock() }
 
 func main() {
+	initLog()
+	defer func() {
+		if r := recover(); r != nil {
+			logf("ERRORE GRAVE: %v", r)
+			msgBox("Controllo Scadenze", fmt.Sprintf("Errore imprevisto:\n%v\n\nRegistro: %s", r, logPath), true)
+		}
+	}()
 	avvio, noBrowser := false, false
 	for _, a := range os.Args[1:] {
 		switch strings.ToLower(a) {
@@ -96,13 +173,38 @@ func main() {
 	setDataDir(resolveDataDir())
 
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	logf("avvio v%s  exe=%s  utente=%s@%s  dati=%s  args=%v", appVersion, exeDir, userName, hostName, getDataDir(), os.Args[1:])
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
-		// già in esecuzione per questo utente: riapro solo la finestra
-		if !avvio && !noBrowser {
-			openUI(url)
+		if avvio || noBrowser {
+			return
 		}
-		return
+		// già in esecuzione per questo utente: chiedo all'istanza attiva di mostrare la finestra
+		cl := http.Client{Timeout: 4 * time.Second}
+		resp, e := cl.Post(url+"api/show", "text/plain", nil)
+		if e == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusNoContent {
+				logf("istanza già attiva: richiesta apertura finestra")
+				return
+			}
+			// versione precedente rimasta aperta in background: la chiudo
+			logf("istanza di una versione precedente (%d): la chiudo", resp.StatusCode)
+			if r2, e2 := cl.Post(url+"api/quit", "text/plain", nil); e2 == nil {
+				r2.Body.Close()
+			}
+			for i := 0; i < 20 && err != nil; i++ {
+				time.Sleep(250 * time.Millisecond)
+				ln, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+			}
+		}
+		if err != nil {
+			logf("porta %d occupata: %v", port, err)
+			msgBox("Controllo Scadenze", fmt.Sprintf(
+				"Impossibile avviare il programma: la porta %d è occupata da un altro programma.\n\n"+
+					"Prova a riavviare il PC. Se il problema rimane, contatta l'assistenza.\n\nRegistro: %s", port, logPath), true)
+			return
+		}
 	}
 	if avvio && !needsAttention() {
 		ln.Close()
@@ -116,6 +218,31 @@ func main() {
 	mux.HandleFunc("/api/info", handleInfo)
 	mux.HandleFunc("/api/datadir", handleDataDir)
 	mux.HandleFunc("/api/autostart", handleAutostart)
+	mux.HandleFunc("/api/collegamento", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "metodo non consentito", http.StatusMethodNotAllowed)
+			return
+		}
+		p, err := createDesktopShortcut()
+		if err != nil {
+			logf("collegamento non creato: %v", err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		logf("collegamento creato: %s", p)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"path": p})
+	})
+	mux.HandleFunc("/api/show", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "metodo non consentito", http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		if !noBrowser {
+			go showUI(url)
+		}
+	})
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().Unix())
 		byeAt.Store(0)
@@ -138,7 +265,11 @@ func main() {
 			http.Error(w, "metodo non consentito", http.StatusMethodNotAllowed)
 			return
 		}
-		openFolder(getDataDir())
+		if r.URL.Query().Get("exe") == "1" {
+			openFolder(exeDir)
+		} else {
+			openFolder(getDataDir())
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 
@@ -146,13 +277,16 @@ func main() {
 	go presence()
 	if !noBrowser {
 		go watchdog()
-		go func() { time.Sleep(250 * time.Millisecond); openUI(url) }()
+		go func() { time.Sleep(250 * time.Millisecond); showUI(url) }()
 	}
 	srv := &http.Server{Handler: guard(mux), ReadHeaderTimeout: 10 * time.Second}
-	_ = srv.Serve(ln)
+	if err := srv.Serve(ln); err != nil {
+		logf("server terminato: %v", err)
+	}
 }
 
 func exit() {
+	logf("chiusura")
 	os.Remove(presenceFile(getDataDir()))
 	os.Exit(0)
 }
@@ -161,7 +295,7 @@ func exit() {
 func guard(next http.Handler) http.Handler {
 	ok := map[string]bool{
 		fmt.Sprintf("127.0.0.1:%d", port): true,
-		fmt.Sprintf("localhost:%d", port):  true,
+		fmt.Sprintf("localhost:%d", port): true,
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !ok[strings.ToLower(r.Host)] {
@@ -251,6 +385,8 @@ func resolveDataDir() string {
 	if os.MkdirAll(def, 0o755) == nil && writable(def) {
 		return def
 	}
+	fallback = true
+	logf("cartella %s non scrivibile: uso la cartella locale", def)
 	base, err := os.UserConfigDir()
 	if err != nil {
 		base = "."
@@ -432,6 +568,7 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	uiSeen.Store(true)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(indexHTML)
@@ -555,6 +692,7 @@ func handleOps(w http.ResponseWriter, r *http.Request) {
 	})
 	mu.Unlock()
 	if err != nil {
+		logf("salvataggio fallito: %v", err)
 		code := http.StatusInternalServerError
 		if err == errBusy {
 			code = http.StatusServiceUnavailable
@@ -590,6 +728,8 @@ func handleInfo(w http.ResponseWriter, r *http.Request) {
 		"windows":   isWindows,
 		"utente":    userName + "@" + hostName,
 		"online":    onlineUsers(),
+		"fallback":  fallback,
+		"log":       logPath,
 	})
 }
 
@@ -651,6 +791,8 @@ func handleDataDir(w http.ResponseWriter, r *http.Request) {
 	}
 	os.Remove(presenceFile(old))
 	setDataDir(p)
+	fallback = false
+	logf("cartella dati cambiata in %s", p)
 	w.WriteHeader(http.StatusNoContent)
 }
 
