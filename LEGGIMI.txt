@@ -32,6 +32,23 @@ SOLUZIONE SENZA AMMINISTRATORE:
   NON serve eseguire "SERVER - Condividi questa cartella.bat".
 
 ---------------------------------------------------------------------
+ RETI AZIENDALI CON DOMINIO  (errore "Impossibile accedere al dispositivo,
+ al percorso o al file specificato" / "Autorizzazioni insufficienti")
+---------------------------------------------------------------------
+Molte reti aziendali permettono di avviare programmi SOLO da C:\Program Files.
+In questo caso:
+  - sul SERVER metti solo i DATI (la cartella "dati");
+  - su OGNI PC copia la cartella ControlloScadenze (ControlloScadenze.exe +
+    ControlloScadenze.ini) in  C:\Program Files\  (Windows chiede la conferma
+    da amministratore: "Continua");
+  - nel file ControlloScadenze.ini scrivi il percorso della cartella dati sul server:
+        cartella_dati=\\NOMESERVER\condivisione\cartella\dati
+  - avvia C:\Program Files\ControlloScadenze\ControlloScadenze.exe e clicca
+    "Crea icona sul desktop".
+  - Per aggiornare: sostituisci ControlloScadenze.exe in C:\Program Files\ControlloScadenze
+    (chiudi prima il programma).
+
+---------------------------------------------------------------------
  PARTE A - SUL SERVER  (una volta sola, con un utente AMMINISTRATORE)
 ---------------------------------------------------------------------
 
